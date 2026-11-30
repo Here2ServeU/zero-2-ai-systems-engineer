@@ -326,8 +326,9 @@ on Docker Desktop, minikube, kind, **and on a real cloud cluster** (you'll use i
 ### Step 5 — See the self-healing trick
 
 ```bash
-kubectl get pods                       # copy one pod's name from the list
-kubectl delete pod <pod-name>          # remove one copy on purpose (paste the name, no < >)
+kubectl get pods                       # see the running copies
+# remove one copy on purpose (looks up the first pod's full name for you)
+kubectl delete pod $(kubectl get pods -l app=zero2ai-fraud-api -o jsonpath='{.items[0].metadata.name}')
 kubectl get pods                       # watch a fresh copy appear in its place
 ```
 
