@@ -1,12 +1,12 @@
 # Chapter 12: the night guard. Runs once per CronJob tick, then exits.
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 LABEL org.opencontainers.image.title="zero2ai-aiops" \
       org.opencontainers.image.description="Zero2AI night guard (Chapter 12)" \
       org.opencontainers.image.source="https://github.com/Here2ServeU/zero-2-ai-systems-engineer"
