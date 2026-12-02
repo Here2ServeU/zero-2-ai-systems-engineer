@@ -1,4 +1,4 @@
-{{- if and .Values.prometheusRule.enabled .Values.prometheusRule.rules }}
+{{- if and .Values.prometheusRule.enabled (or .Values.prometheusRule.rules .Values.prometheusRule.groups) }}
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -7,7 +7,12 @@ metadata:
     {{- include "app.labels" . | nindent 4 }}
 spec:
   groups:
+    {{- if .Values.prometheusRule.rules }}
     - name: {{ include "app.fullname" . }}.rules
       rules:
         {{- toYaml .Values.prometheusRule.rules | nindent 8 }}
+    {{- end }}
+    {{- with .Values.prometheusRule.groups }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
 {{- end }}

@@ -47,11 +47,10 @@ jobs:
       - uses: actions/checkout@v7
       - name: Shell syntax + shellcheck (errors only)
         run: |
-          files=$(git ls-files '*.sh')
-          for f in $files; do bash -n "$f"; done
-          shellcheck -S error -x $files
+          git ls-files -z '*.sh' | xargs -0 -n1 bash -n
+          git ls-files -z '*.sh' | xargs -0 shellcheck -S error -x
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.11'
+          python-version: '3.13'
       - name: Python syntax
-        run: python -m py_compile $(git ls-files 'chapter-*/*.py' 'chapter-*/**/*.py')
+        run: git ls-files -z 'chapter-*/*.py' 'chapter-*/**/*.py' | xargs -0 python -m py_compile

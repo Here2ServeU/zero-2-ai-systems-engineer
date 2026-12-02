@@ -26,3 +26,5 @@ chapter-09-cicd/.venv/
 .coverage
 .pytest_cache/
 .ruff_cache/
+chapter-11-monitoring/.venv/
+chapter-12-aiops/.venv/

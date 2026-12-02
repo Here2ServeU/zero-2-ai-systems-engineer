@@ -1,9 +1,11 @@
 # values.yaml: the DEFAULT settings for zero2ai-app.
 #
-# Every chapter overrides only what it needs, in its own file, e.g.
-#   chapter-10-kubernetes/cloud/phase2b-helm/values.yaml   (Phase 2B: dev-style)
-#   chapter-10-kubernetes/cloud/phase3-production/values.yaml   (Phase 3: production)
-# Helm merges: this file  <  chapter values file  <  --set on the command line.
+# Every chapter overrides only what it needs, in its own files, e.g.
+#   chapter-10-kubernetes/stage-2-cloud-ready/values.yaml   (Stage 2: the app)
+#   chapter-10-kubernetes/stage-3-ship/aws/values.yaml      (Stage 3: the cloud door)
+#   chapter-10-kubernetes/stage-4-harden/values.yaml        (Stage 4: production safety nets)
+# (Chapters 13-18: cloud/phase2b-helm and cloud/phase3-production.)
+# Helm merges: this file  <  chapter values files, in order  <  --set on the command line.
 
 # ---------------------------------------------------------------------------
 # What to run
@@ -44,7 +46,8 @@ scratchMounts: []           # e.g. ["/app/vector_db"]
 
 probes:
   enabled: true
-  path: /health
+  path: /health             # liveness + startup: "is the process alive?"
+  readinessPath: ""         # readiness: "ready for visitors?" (e.g. /ready); empty = same as path
   startup:                  # gives slow starters (model training, downloads) time
     enabled: true
     periodSeconds: 5
@@ -180,7 +183,8 @@ serviceMonitor:
 
 prometheusRule:
   enabled: false
-  rules: []                 # standard Prometheus alerting rules (see Chapter 11 values)
+  rules: []                 # standard Prometheus alerting rules, in one group
+  groups: []                # or whole rule groups (name, interval, rules), e.g. Chapter 11's SLO rules
 
 grafanaDashboard:
   enabled: false

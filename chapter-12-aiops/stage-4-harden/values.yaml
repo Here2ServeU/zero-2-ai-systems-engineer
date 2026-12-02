@@ -1,0 +1,53 @@
+# Stage 4: the guard may ACT, inside a box of guardrails.
+cronJob:
+  schedule: "*/2 * * * *"
+
+env:
+  MODE: act
+  MAX_REPLICAS: "5"        # never above this
+  SCALE_STEP: "1"          # one copy at a time
+  COOLDOWN_MINUTES: "10"   # at most one action per 10 minutes
+  APPROVAL_ABOVE: "4"      # 5+ copies is a human's decision: the guard only proposes
+
+# It needs a Kubernetes token to act ...
+serviceAccount:
+  automount: true
+
+# ... and may touch ONLY these things, ONLY in this namespace.
+rbac:
+  create: true
+  rules:
+    - apiGroups: ["autoscaling"]
+      resources: ["horizontalpodautoscalers"]
+      resourceNames: ["metrics-api"]
+      verbs: ["get", "patch"]
+    - apiGroups: ["apps"]
+      resources: ["deployments"]
+      resourceNames: ["metrics-api"]
+      verbs: ["get", "patch"]
+    - apiGroups: [""]
+      resources: ["configmaps"]
+      resourceNames: ["aiops-control"]   # the human kill switch
+      verbs: ["get"]
+    - apiGroups: [""]
+      resources: ["events"]               # the audit trail
+      verbs: ["create"]
+
+# Watch the watcher.
+prometheusRule:
+  enabled: true
+  rules:
+    - alert: AIOpsWatcherFailing
+      expr: sum(kube_job_status_failed{namespace="zero2ai", job_name=~"aiops-.*"}) > 0
+      for: 10m
+      labels: {severity: warning}
+      annotations:
+        summary: "The night guard's runs are failing"
+        runbook: "chapter-12-aiops/docs/runbook.md#aiopswatcherfailing"
+    - alert: AIOpsWatcherNotRunning
+      expr: time() - max(kube_cronjob_status_last_schedule_time{namespace="zero2ai", cronjob="aiops"}) > 900
+      for: 5m
+      labels: {severity: warning}
+      annotations:
+        summary: "The night guard hasn't run for 15 minutes"
+        runbook: "chapter-12-aiops/docs/runbook.md#aiopswatchernotrunning"

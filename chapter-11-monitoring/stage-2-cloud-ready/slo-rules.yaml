@@ -1,0 +1,111 @@
+# The fraud API's promise (SLO) and the alarms that protect it.
+#
+# This file is Helm values for the shared chart (prometheusRule.groups), so the
+# SAME rules run in the cloud (Stages 3-4) and, converted by render_rules.py,
+# in the laptop Prometheus (Stage 1) and in promtool's unit tests (Stage 2).
+#
+# SLO: over 30 days, 99.5% of /predict calls succeed (not 5xx) AND
+#      99.5% of /predict calls answer in under 300 ms.
+# Error budget: the 0.5% (0.005) that may fail or be slow.
+#
+# Burn rate = how fast the budget is being used. 1x = exactly on budget for 30
+# days. Multi-window alerts (Google SRE Workbook, ch. 5) need BOTH a long and a
+# short window to be bad, so they fire fast on real trouble and stop quickly
+# once it's fixed:
+#   page   14.4x over 1h AND 5m  -> 2% of the month's budget gone in 1 hour
+#   ticket  6x   over 6h AND 30m -> 5% of the month's budget gone in 6 hours
+prometheusRule:
+  enabled: true
+  groups:
+    - name: fraud-api-sli
+      interval: 30s
+      rules:
+        # ---- availability SLI: share of /predict calls that failed (5xx)
+        - record: sli:predict_errors:ratio_rate5m
+          expr: |
+            sum(rate(http_requests_total{job="metrics-api",route="/predict",status=~"5.."}[5m]))
+            / sum(rate(http_requests_total{job="metrics-api",route="/predict"}[5m]))
+        - record: sli:predict_errors:ratio_rate30m
+          expr: |
+            sum(rate(http_requests_total{job="metrics-api",route="/predict",status=~"5.."}[30m]))
+            / sum(rate(http_requests_total{job="metrics-api",route="/predict"}[30m]))
+        - record: sli:predict_errors:ratio_rate1h
+          expr: |
+            sum(rate(http_requests_total{job="metrics-api",route="/predict",status=~"5.."}[1h]))
+            / sum(rate(http_requests_total{job="metrics-api",route="/predict"}[1h]))
+        - record: sli:predict_errors:ratio_rate6h
+          expr: |
+            sum(rate(http_requests_total{job="metrics-api",route="/predict",status=~"5.."}[6h]))
+            / sum(rate(http_requests_total{job="metrics-api",route="/predict"}[6h]))
+        # ---- latency SLI: share of /predict calls slower than 300 ms
+        - record: sli:predict_slow:ratio_rate5m
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="metrics-api",route="/predict",le="0.3"}[5m]))
+              / sum(rate(http_request_duration_seconds_count{job="metrics-api",route="/predict"}[5m]))
+            )
+        - record: sli:predict_slow:ratio_rate30m
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="metrics-api",route="/predict",le="0.3"}[30m]))
+              / sum(rate(http_request_duration_seconds_count{job="metrics-api",route="/predict"}[30m]))
+            )
+        - record: sli:predict_slow:ratio_rate1h
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="metrics-api",route="/predict",le="0.3"}[1h]))
+              / sum(rate(http_request_duration_seconds_count{job="metrics-api",route="/predict"}[1h]))
+            )
+        - record: sli:predict_slow:ratio_rate6h
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{job="metrics-api",route="/predict",le="0.3"}[6h]))
+              / sum(rate(http_request_duration_seconds_count{job="metrics-api",route="/predict"}[6h]))
+            )
+
+    - name: fraud-api-slo-alerts
+      interval: 30s
+      rules:
+        - alert: FraudApiErrorBudgetFastBurn
+          expr: |
+            sli:predict_errors:ratio_rate1h > (14.4 * 0.005)
+            and sli:predict_errors:ratio_rate5m > (14.4 * 0.005)
+          for: 2m
+          labels:
+            severity: critical
+            slo: availability
+          annotations:
+            summary: "fraud-api is failing fast: 2% of the monthly error budget per hour"
+            runbook: "chapter-11-monitoring/docs/runbook.md#fraudapierrorbudgetfastburn"
+        - alert: FraudApiErrorBudgetSlowBurn
+          expr: |
+            sli:predict_errors:ratio_rate6h > (6 * 0.005)
+            and sli:predict_errors:ratio_rate30m > (6 * 0.005)
+          for: 15m
+          labels:
+            severity: warning
+            slo: availability
+          annotations:
+            summary: "fraud-api errors will use the monthly error budget in about 5 days"
+            runbook: "chapter-11-monitoring/docs/runbook.md#fraudapierrorbudgetslowburn"
+        - alert: FraudApiLatencyBudgetFastBurn
+          expr: |
+            sli:predict_slow:ratio_rate1h > (14.4 * 0.005)
+            and sli:predict_slow:ratio_rate5m > (14.4 * 0.005)
+          for: 2m
+          labels:
+            severity: critical
+            slo: latency
+          annotations:
+            summary: "fraud-api is slow: more than 7% of /predict calls take over 300 ms"
+            runbook: "chapter-11-monitoring/docs/runbook.md#fraudapilatencybudgetfastburn"
+        - alert: FraudApiDown
+          # absent() also fires when there are no copies at all.
+          expr: absent(up{job="metrics-api"} == 1)
+          for: 2m
+          labels:
+            severity: critical
+            slo: availability
+          annotations:
+            summary: "Prometheus can't reach any copy of fraud-api"
+            runbook: "chapter-11-monitoring/docs/runbook.md#fraudapidown"

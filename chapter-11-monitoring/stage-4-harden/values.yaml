@@ -1,0 +1,25 @@
+# Stage 4: production settings on top of Stage 2 + Stage 3 + SLO rules.
+env:
+  APP_VERSION: ch11-eks-hardened
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 384Mi
+  limits:
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+pdb:
+  enabled: true
+  minAvailable: 1
+topologySpread:
+  enabled: true
+# Only the load balancer (VPC range), this namespace, and Prometheus (monitoring
+# namespace, on the main port) may connect.
+networkPolicy:
+  enabled: true

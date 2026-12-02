@@ -1,0 +1,126 @@
+# Unit tests for the SLO alarms. No cluster, no real traffic: promtool feeds
+# made-up time series into the rules and checks which alerts fire.
+#   make check   (runs: promtool test rules stage-2-cloud-ready/tests/slo-rules.test.yaml)
+rule_files:
+  - ../../stage-1-local/rules.generated.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # 1. A healthy hour: 100 good calls a minute, no errors, all fast. Nothing fires.
+  - name: healthy traffic stays quiet
+    interval: 1m
+    input_series:
+      - series: 'up{job="metrics-api"}'
+        values: '1x70'
+      - series: 'http_requests_total{job="metrics-api",route="/predict",method="POST",status="200"}'
+        values: '0+100x70'
+      - series: 'http_request_duration_seconds_bucket{job="metrics-api",route="/predict",method="POST",le="0.3"}'
+        values: '0+100x70'
+      - series: 'http_request_duration_seconds_count{job="metrics-api",route="/predict",method="POST"}'
+        values: '0+100x70'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: FraudApiErrorBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: FraudApiLatencyBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: FraudApiDown
+        exp_alerts: []
+
+  # 2. A bad release: about 9% of calls fail (10 errors per 100 good calls).
+  #    The 7.2% fast-burn line is crossed in both windows, so it pages within minutes.
+  - name: a bad release pages quickly
+    interval: 1m
+    input_series:
+      - series: 'up{job="metrics-api"}'
+        values: '1x70'
+      - series: 'http_requests_total{job="metrics-api",route="/predict",method="POST",status="200"}'
+        values: '0+100x70'
+      - series: 'http_requests_total{job="metrics-api",route="/predict",method="POST",status="500"}'
+        values: '0+10x70'
+    promql_expr_test:
+      - expr: round(sli:predict_errors:ratio_rate5m, 0.001)
+        eval_time: 10m
+        exp_samples:
+          - labels: '{}'
+            value: 0.091
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FraudApiErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: availability
+            exp_annotations:
+              summary: "fraud-api is failing fast: 2% of the monthly error budget per hour"
+              runbook: "chapter-11-monitoring/docs/runbook.md#fraudapierrorbudgetfastburn"
+
+  # 3. Slow, not broken: 1 call in 10 takes longer than 300 ms (10% > 7.2%).
+  - name: slow calls page on the latency SLO
+    interval: 1m
+    input_series:
+      - series: 'up{job="metrics-api"}'
+        values: '1x70'
+      - series: 'http_requests_total{job="metrics-api",route="/predict",method="POST",status="200"}'
+        values: '0+100x70'
+      - series: 'http_request_duration_seconds_bucket{job="metrics-api",route="/predict",method="POST",le="0.3"}'
+        values: '0+90x70'
+      - series: 'http_request_duration_seconds_count{job="metrics-api",route="/predict",method="POST"}'
+        values: '0+100x70'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: FraudApiLatencyBudgetFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: latency
+            exp_annotations:
+              summary: "fraud-api is slow: more than 7% of /predict calls take over 300 ms"
+              runbook: "chapter-11-monitoring/docs/runbook.md#fraudapilatencybudgetfastburn"
+      - eval_time: 10m
+        alertname: FraudApiErrorBudgetFastBurn
+        exp_alerts: []
+
+  # 4. A small leak: 4% errors. Too small to page, but the slow-burn ticket opens.
+  - name: a small steady leak opens a ticket, not a page
+    interval: 1m
+    input_series:
+      - series: 'up{job="metrics-api"}'
+        values: '1x70'
+      - series: 'http_requests_total{job="metrics-api",route="/predict",method="POST",status="200"}'
+        values: '0+96x70'
+      - series: 'http_requests_total{job="metrics-api",route="/predict",method="POST",status="500"}'
+        values: '0+4x70'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: FraudApiErrorBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: FraudApiErrorBudgetSlowBurn
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: availability
+            exp_annotations:
+              summary: "fraud-api errors will use the monthly error budget in about 5 days"
+              runbook: "chapter-11-monitoring/docs/runbook.md#fraudapierrorbudgetslowburn"
+
+  # 5. Every copy is gone: no "up" series at all.
+  - name: no copies at all
+    interval: 1m
+    input_series:
+      - series: 'up{job="something-else"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: FraudApiDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: availability
+            exp_annotations:
+              summary: "Prometheus can't reach any copy of fraud-api"
+              runbook: "chapter-11-monitoring/docs/runbook.md#fraudapidown"

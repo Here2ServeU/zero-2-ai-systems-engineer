@@ -47,7 +47,7 @@ in plain English.
 7. [Chapter 07 — The Blueprint Office: build servers from files (Terraform)](chapter-07-terraform)
 8. [Chapter 08 — The Neighborhood and the Front Door (VPC + load balancer)](chapter-08-cloud)
 9. [Chapter 09 — The Robot Inspector: check every change, sign every release (CI/CD)](chapter-09-cicd)
-10. [Chapter 10 — Run many copies safely (Kubernetes)](chapter-10-kubernetes) — builds the **cloud platform** every later chapter runs on
+10. [Chapter 10 — The Apartment Building: run many copies safely (Kubernetes)](chapter-10-kubernetes) — builds the **cloud platform** every later chapter runs on
 
 ### From Chapter 07 on: one bank, four stages
 
@@ -67,7 +67,7 @@ Every chapter has the same layout (`stage-1-local/` … `stage-4-harden/`, `docs
 ends with `make down` so nothing keeps charging you. See the
 [chapter template](docs/CHAPTER_TEMPLATE.md).
 
-> **Chapters 07–09** are on the four-stage path now. **Chapters 10–18** still use the three-phase
+> **Chapters 07–12** are on the four-stage path now. **Chapters 13–18** still use the three-phase
 > layout described below and are moving to the four stages next.
 
 From here on, **every chapter builds a platform that companies hire for**, and each one plugs into
@@ -75,9 +75,9 @@ the platform you built in the chapter before:
 
 | Chapter | The platform you build | Who builds it at work |
 |---|---|---|
-| [10 — Run many copies safely (Kubernetes)](chapter-10-kubernetes) | Container platform on Kubernetes | Platform Engineer, DevOps Engineer |
-| [11 — Watch your program's health (Monitoring)](chapter-11-monitoring) | Observability platform | Site Reliability Engineer (SRE) |
-| [12 — Teach the system to fix itself (AIOps)](chapter-12-aiops) | Self-healing (AIOps) platform | SRE, AIOps Engineer |
+| [10 — The Apartment Building (Kubernetes)](chapter-10-kubernetes) | Container platform on Kubernetes (EKS, AKS, GKE) | Platform Engineer, DevOps Engineer |
+| [11 — The Health Monitor (Observability)](chapter-11-monitoring) | Observability platform: metrics, traces, SLOs, burn-rate alerts | Site Reliability Engineer (SRE) |
+| [12 — The Night Guard (AIOps)](chapter-12-aiops) | Self-healing (AIOps) platform with guardrails | SRE, AIOps Engineer |
 | [13 — Notice when the world changes (Drift & retraining)](chapter-13-retraining) | MLOps continuous-training platform | MLOps Engineer |
 | [14 — Release changes without scary surprises](chapter-14-deployment) | Progressive delivery platform | Release Engineer, DevOps Engineer |
 | [15 — Dashboards you can watch (Grafana)](chapter-15-dashboards) | SRE dashboards and alerting platform | SRE, Observability Engineer |
@@ -85,7 +85,7 @@ the platform you built in the chapter before:
 | [17 — Give the robot your own notes to read (RAG)](chapter-17-rag) | Enterprise knowledge (RAG) platform | AI Engineer, ML Engineer |
 | [18 — Run the smart robot for real (Production LLM)](chapter-18-prodllm) | Production GenAI (LLMOps) platform — the capstone | LLMOps Engineer, AI Platform Engineer |
 
-### How Chapters 10–18 work today: three phases
+### How Chapters 13–18 work today: three phases
 
 Big companies never put a brand-new idea straight into production. They try it small, move it
 somewhere real, then harden it. You'll do exactly the same, in every chapter:
@@ -100,7 +100,7 @@ Each chapter's `README.md` is Phase 1. Its `cloud/README.md` is Phase 2 and its
 `cloud/PRODUCTION.md` is Phase 3. Phase 1 is always free, and you can stop there and still
 learn the whole idea.
 
-Before your first Phase 2, build the shared cloud platform once:
+Before your first cloud stage or phase (Chapter 10 Stage 3 onward), build the shared cloud platform once:
 **[chapter-10-kubernetes/PLATFORM.md](chapter-10-kubernetes/PLATFORM.md)** (Terraform for the
 cluster and image registries, Helm for the add-ons). One shared **Application Load Balancer** is
 its front door: open its landing page in your browser (or `curl` it) to reach Grafana,

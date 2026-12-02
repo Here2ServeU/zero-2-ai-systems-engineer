@@ -1,0 +1,22 @@
+# Kyverno (the policy engine) settings for Stage 4. Chart version is pinned in the Makefile.
+#   helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace -f stage-4-harden/kyverno-values.yaml
+#
+# Kyverno reads image signatures from ECR with the built-in "amazon" credential
+# helper. Its service account (kyverno-admission-controller) gets read-only ECR
+# access through EKS Pod Identity: see module "kyverno_role" in terraform/eks/main.tf.
+admissionController:
+  replicas: 1          # use 3 in a real production cluster
+backgroundController:
+  enabled: false       # not needed for image verification
+cleanupController:
+  enabled: false
+reportsController:
+  enabled: false
+config:
+  # Never let the policy engine get in the way of the cluster's own system pods.
+  webhooks:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kyverno, monitoring, external-secrets]

@@ -1,0 +1,92 @@
+# GENERATED from stage-2-cloud-ready/slo-rules.yaml. Do not edit.
+groups:
+- name: fraud-api-sli
+  interval: 30s
+  rules:
+  - record: sli:predict_errors:ratio_rate5m
+    expr: 'sum(rate(http_requests_total{job="metrics-api",route="/predict",status=~"5.."}[5m]))
+
+      / sum(rate(http_requests_total{job="metrics-api",route="/predict"}[5m]))
+
+      '
+  - record: sli:predict_errors:ratio_rate30m
+    expr: 'sum(rate(http_requests_total{job="metrics-api",route="/predict",status=~"5.."}[30m]))
+
+      / sum(rate(http_requests_total{job="metrics-api",route="/predict"}[30m]))
+
+      '
+  - record: sli:predict_errors:ratio_rate1h
+    expr: 'sum(rate(http_requests_total{job="metrics-api",route="/predict",status=~"5.."}[1h]))
+
+      / sum(rate(http_requests_total{job="metrics-api",route="/predict"}[1h]))
+
+      '
+  - record: sli:predict_errors:ratio_rate6h
+    expr: 'sum(rate(http_requests_total{job="metrics-api",route="/predict",status=~"5.."}[6h]))
+
+      / sum(rate(http_requests_total{job="metrics-api",route="/predict"}[6h]))
+
+      '
+  - record: sli:predict_slow:ratio_rate5m
+    expr: "1 - (\n  sum(rate(http_request_duration_seconds_bucket{job=\"metrics-api\",route=\"/predict\",le=\"0.3\"}[5m]))\n\
+      \  / sum(rate(http_request_duration_seconds_count{job=\"metrics-api\",route=\"/predict\"}[5m]))\n)\n"
+  - record: sli:predict_slow:ratio_rate30m
+    expr: "1 - (\n  sum(rate(http_request_duration_seconds_bucket{job=\"metrics-api\",route=\"/predict\",le=\"0.3\"}[30m]))\n\
+      \  / sum(rate(http_request_duration_seconds_count{job=\"metrics-api\",route=\"/predict\"}[30m]))\n)\n"
+  - record: sli:predict_slow:ratio_rate1h
+    expr: "1 - (\n  sum(rate(http_request_duration_seconds_bucket{job=\"metrics-api\",route=\"/predict\",le=\"0.3\"}[1h]))\n\
+      \  / sum(rate(http_request_duration_seconds_count{job=\"metrics-api\",route=\"/predict\"}[1h]))\n)\n"
+  - record: sli:predict_slow:ratio_rate6h
+    expr: "1 - (\n  sum(rate(http_request_duration_seconds_bucket{job=\"metrics-api\",route=\"/predict\",le=\"0.3\"}[6h]))\n\
+      \  / sum(rate(http_request_duration_seconds_count{job=\"metrics-api\",route=\"/predict\"}[6h]))\n)\n"
+- name: fraud-api-slo-alerts
+  interval: 30s
+  rules:
+  - alert: FraudApiErrorBudgetFastBurn
+    expr: 'sli:predict_errors:ratio_rate1h > (14.4 * 0.005)
+
+      and sli:predict_errors:ratio_rate5m > (14.4 * 0.005)
+
+      '
+    for: 2m
+    labels:
+      severity: critical
+      slo: availability
+    annotations:
+      summary: 'fraud-api is failing fast: 2% of the monthly error budget per hour'
+      runbook: chapter-11-monitoring/docs/runbook.md#fraudapierrorbudgetfastburn
+  - alert: FraudApiErrorBudgetSlowBurn
+    expr: 'sli:predict_errors:ratio_rate6h > (6 * 0.005)
+
+      and sli:predict_errors:ratio_rate30m > (6 * 0.005)
+
+      '
+    for: 15m
+    labels:
+      severity: warning
+      slo: availability
+    annotations:
+      summary: fraud-api errors will use the monthly error budget in about 5 days
+      runbook: chapter-11-monitoring/docs/runbook.md#fraudapierrorbudgetslowburn
+  - alert: FraudApiLatencyBudgetFastBurn
+    expr: 'sli:predict_slow:ratio_rate1h > (14.4 * 0.005)
+
+      and sli:predict_slow:ratio_rate5m > (14.4 * 0.005)
+
+      '
+    for: 2m
+    labels:
+      severity: critical
+      slo: latency
+    annotations:
+      summary: 'fraud-api is slow: more than 7% of /predict calls take over 300 ms'
+      runbook: chapter-11-monitoring/docs/runbook.md#fraudapilatencybudgetfastburn
+  - alert: FraudApiDown
+    expr: absent(up{job="metrics-api"} == 1)
+    for: 2m
+    labels:
+      severity: critical
+      slo: availability
+    annotations:
+      summary: Prometheus can't reach any copy of fraud-api
+      runbook: chapter-11-monitoring/docs/runbook.md#fraudapidown

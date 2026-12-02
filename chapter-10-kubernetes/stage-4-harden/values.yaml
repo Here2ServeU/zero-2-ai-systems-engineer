@@ -1,0 +1,35 @@
+# Stage 4: production settings, layered ON TOP of Stage 2 and Stage 3 values:
+#   -f stage-2-cloud-ready/values.yaml -f stage-3-ship/aws/values.yaml -f stage-4-harden/values.yaml
+# Same release, new revision: `helm rollback fraud-api` returns to Stage 3.
+
+env:
+  APP_VERSION: ch10-eks-hardened
+  WEB_CONCURRENCY: "2"      # gunicorn worker processes per copy
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 384Mi
+  limits:
+    memory: 768Mi
+
+# Reliable under load: 2 to 6 copies, aiming for 70% CPU.
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+# Node upgrades and scale-downs never take every copy away at once.
+pdb:
+  enabled: true
+  minAvailable: 1
+
+# Highly available: copies spread across zones and across nodes.
+topologySpread:
+  enabled: true
+
+# Secure: only the load balancer (VPC range, set by make) and pods in this
+# namespace may connect.
+networkPolicy:
+  enabled: true

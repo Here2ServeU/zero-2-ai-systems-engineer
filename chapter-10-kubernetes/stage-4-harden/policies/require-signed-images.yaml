@@ -1,0 +1,45 @@
+# Stage 4: the cluster refuses any fraud-api image that wasn't signed by YOUR
+# Chapter 09 release workflow on main. This closes the loop from Chapter 09:
+# signing proves where an image came from; this policy makes it mandatory.
+#
+# `make harden-policy` installs Kyverno (the policy engine), fills in
+# __GITHUB_REPOSITORY__, and applies this file.
+#
+# Test it:
+#   - your signed image (from ch09-release-aws.yml)  -> pods start
+#   - an image built on your laptop and pushed by hand (make build) -> refused
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-signed-fraud-api
+  annotations:
+    policies.kyverno.io/title: Only signed fraud-api images may run
+    policies.kyverno.io/description: >-
+      Pods in the zero2ai namespace that use the zero2ai/fraud-api ECR image
+      must carry a cosign keyless signature from the Chapter 09 release
+      workflow on the main branch.
+spec:
+  background: false
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: verify-chapter-09-signature
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [zero2ai]
+      verifyImages:
+        - imageReferences:
+            - "*.dkr.ecr.*.amazonaws.com/zero2ai/fraud-api*"     # Chapter 09's release repository
+            - "*.dkr.ecr.*.amazonaws.com/zero2ai-*/fraud-api*"   # the platform's per-environment repositories
+          failureAction: Enforce   # refuse the pod (Audit would only report it)
+          required: true
+          mutateDigest: true   # pin the pod to the exact digest that was verified
+          verifyDigest: true
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "https://github.com/__GITHUB_REPOSITORY__/.github/workflows/ch09-release-aws.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev

@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: zero2ai
+    folder: Zero2AI
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

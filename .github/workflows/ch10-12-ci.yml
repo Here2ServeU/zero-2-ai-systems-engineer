@@ -1,0 +1,170 @@
+# Chapters 10-12 (four stages): the same checks as each chapter's `make check`,
+# plus building and scanning the two new images. The shared Helm chart is
+# rendered for every chapter by cloud-track-validate.yml (validate-chart.sh).
+name: ch10-12 CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "chapter-09-cicd/app/**"
+      - "chapter-10-kubernetes/**"
+      - "chapter-11-monitoring/**"
+      - "chapter-12-aiops/**"
+      - ".github/workflows/ch10-12-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch10-12-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Lint, test, audit (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [chapter-11-monitoring/app, chapter-12-aiops/app]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: ${{ matrix.app }}/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check --output-format=github .
+      - run: ruff format --check .
+      - run: pytest
+      - run: pip-audit -r requirements.txt
+
+  slo-rules:
+    name: SLO alert rules (promtool unit tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install promtool (pinned version, checksum verified)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o prom.tgz https://github.com/prometheus/prometheus/releases/download/v3.1.0/prometheus-3.1.0.linux-amd64.tar.gz
+          echo "9a9d1e115d1745826b13aec3f1409780b9fcf1d4206746cb4faee46ca5add70c  prom.tgz" | sha256sum -c -
+          tar xzf prom.tgz --strip-components=1 prometheus-3.1.0.linux-amd64/promtool
+      - name: Generated rule file matches slo-rules.yaml
+        run: |
+          pip install pyyaml==6.0.2
+          python chapter-11-monitoring/stage-2-cloud-ready/render_rules.py \
+            | diff - chapter-11-monitoring/stage-1-local/rules.generated.yaml
+      - run: ./promtool check rules chapter-11-monitoring/stage-1-local/rules.generated.yaml
+      - run: ./promtool test rules chapter-11-monitoring/stage-2-cloud-ready/tests/slo-rules.test.yaml
+
+  manifests:
+    name: Manifests, Terraform alternatives, scans (Ch 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install kubeconform (pinned version, checksum verified)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o kc.tgz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  kc.tgz" | sha256sum -c -
+          tar xzf kc.tgz kubeconform
+      - name: Stage 1 manifests and the Kyverno policy match their schemas
+        run: |
+          ./kubeconform -strict -summary -kubernetes-version 1.32.0 \
+            chapter-10-kubernetes/stage-1-local/deployment.yaml chapter-10-kubernetes/stage-1-local/service.yaml
+          ./kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            chapter-10-kubernetes/stage-4-harden/policies/require-signed-images.yaml \
+            chapter-11-monitoring/stage-3-ship/gcp/podmonitoring.yaml
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+      - name: terraform fmt + validate (AKS and GKE alternatives)
+        run: |
+          set -euo pipefail
+          terraform fmt -check -recursive chapter-10-kubernetes/stage-3-ship
+          for dir in chapter-10-kubernetes/stage-3-ship/azure chapter-10-kubernetes/stage-3-ship/gcp; do
+            terraform -chdir="$dir" init -backend=false -input=false >/dev/null
+            terraform -chdir="$dir" validate
+          done
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: checkov
+        run: |
+          pip install checkov==3.2.334
+          checkov --directory chapter-10-kubernetes/stage-3-ship --framework terraform --quiet --compact --skip-download
+      - name: Docker Compose file is valid (Ch 11, Stage 1)
+        run: docker compose -f chapter-11-monitoring/stage-1-local/docker-compose.yml config -q
+
+  images:
+    name: Build, scan, smoke-test (${{ matrix.name }})
+    needs: python
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: metrics-api
+            context: chapter-11-monitoring/app
+          - name: aiops
+            context: chapter-12-aiops/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          load: true
+          tags: zero2ai-${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      - name: Scan (grype, fail on fixable high or critical)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: zero2ai-${{ matrix.name }}:ci
+          severity-cutoff: high
+          only-fixed: true
+          fail-build: true
+          output-format: table
+      - name: Smoke test metrics-api (the app answers and /metrics adds up both workers)
+        if: matrix.name == 'metrics-api'
+        run: |
+          docker run -d --name api -p 8000:8000 zero2ai-metrics-api:ci
+          WAIT_SECONDS=60 bash chapter-07-terraform/tests/smoke.sh http://localhost:8000
+          for _ in 1 2 3 4 5 6; do bash chapter-07-terraform/tests/smoke.sh http://localhost:8000 >/dev/null; done
+          curl -fsS http://localhost:8000/metrics | tee metrics.txt | grep '^http_requests_total'
+          grep -q 'http_requests_total{method="POST",route="/predict",status="200"} 7.0' metrics.txt
+      - name: Smoke test aiops (the demo runs as a non-root user)
+        if: matrix.name == 'aiops'
+        run: |
+          docker run --rm zero2ai-aiops:ci | tee demo.txt
+          grep -q "Status: WARNING" demo.txt
+          test "$(docker inspect --format '{{.Config.User}}' zero2ai-aiops:ci)" = "10001"
+      - if: failure() && matrix.name == 'metrics-api'
+        run: docker logs api || true

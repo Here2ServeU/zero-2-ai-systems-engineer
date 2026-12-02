@@ -1,0 +1,7 @@
+# Stage 2 on your laptop only: use the image `make local` built, never pull it.
+image:
+  repository: zero2ai-fraud-api
+  tag: ch10-local
+  pullPolicy: IfNotPresent
+env:
+  APP_VERSION: ch10-helm-local

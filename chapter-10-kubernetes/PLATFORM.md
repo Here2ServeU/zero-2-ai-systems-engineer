@@ -38,8 +38,10 @@ build and run it:
   blanks; a **values** file fills in the blanks. One command installs, upgrades, or rolls back
   an app.
 
-Every chapter from 10 to 18 then teaches its topic in **three phases**. Phase 1 is on your
-laptop (free); this platform is for Phases 2 and 3:
+**Chapters 10–12** use the four stages (build it locally → make it cloud-ready → ship it →
+harden it) with the same `make` commands in every chapter; this platform is for **Stages 3 and 4**
+(`make build ship test`, then `make harden`). **Chapters 13–18** still use three phases while they
+move to the four stages; this platform is for their Phases 2 and 3:
 
 | Phase | What you do | Tested how |
 |---|---|---|
@@ -56,6 +58,7 @@ Chapter 10 is **self-contained**: everything the platform needs is in this folde
 ```text
 chapter-10-kubernetes/
 ├── PLATFORM.md          # this guide
+├── Makefile, README.md  # Chapter 10's four stages (stage-1-local/ ... stage-4-harden/, docs/)
 ├── terraform/
 │   ├── backend/         # Chapter 10's OWN S3 state bucket + DynamoDB lock (no Chapter 08 needed)
 │   ├── modules/
@@ -71,10 +74,12 @@ chapter-10-kubernetes/
 │   ├── urls.sh / status.sh                 # every ALB address / what's running
 │   ├── check-tools.sh / put-llm-secret.sh / validate-chart.sh
 │   ├── lib.sh                              # shared helpers every chapter's cloud/*.sh sources
-│   └── local-up.sh / local-test.sh / local-down.sh   # Chapter 10 on your laptop (minikube/kind)
-└── cloud/               # Chapter 10's own phases (below)
+│   └── local-up.sh / local-test.sh / local-down.sh   # Chapter 10, Stage 1 (kind/Docker Desktop/minikube)
+└── stage-3-ship/aws/cloud.sh   # Chapter 10's Stage 3-4 deploy script (Chapters 11, 12 have their own)
 
-chapter-NN-*/cloud/
+chapter-11-monitoring/, chapter-12-aiops/    # four stages: Makefile + stage-*/ + docs/
+
+chapter-NN-*/cloud/   (Chapters 13-18, until they move to four stages)
 ├── README.md                      # Phase 2 guide
 ├── PRODUCTION.md                  # Phase 3 guide
 ├── phase2a-yaml/*.yaml            # Phase 2A: plain Kubernetes YAML
@@ -147,9 +152,9 @@ cd ../eks-addons
 
 | Chapter | Phase 2 / Phase 3 guides | Image | What Phase 3 adds |
 |---|---|---|---|
-| 10 Kubernetes | [Phase 2](cloud/README.md) · [Phase 3](cloud/PRODUCTION.md) | fraud-api | gunicorn, HPA, PDB, zone spread, NetworkPolicy, ALB |
-| 11 Monitoring | [Phase 2](../chapter-11-monitoring/cloud/README.md) · [Phase 3](../chapter-11-monitoring/cloud/PRODUCTION.md) | metrics-api | ServiceMonitor + alert rules in Prometheus |
-| 12 AIOps | [Phase 2](../chapter-12-aiops/cloud/README.md) · [Phase 3](../chapter-12-aiops/cloud/PRODUCTION.md) | aiops | watcher reads real Prometheus metrics and scales the app (RBAC-limited) |
+| 10 Kubernetes | [Stage 3](README.md#stage-3--ship-it) · [Stage 4](README.md#stage-4--harden-it) | fraud-api (Chapter 09's app) | HPA, PDB, zone spread, NetworkPolicy, ALB, signed images only (Kyverno) |
+| 11 Monitoring | [Stage 3](../chapter-11-monitoring/README.md#stage-3--ship-it) · [Stage 4](../chapter-11-monitoring/README.md#stage-4--harden-it) | metrics-api | ServiceMonitor, SLO burn-rate alerts, dashboard as code, alert drill |
+| 12 AIOps | [Stage 3](../chapter-12-aiops/README.md#stage-3--ship-it) · [Stage 4](../chapter-12-aiops/README.md#stage-4--harden-it) | aiops | guard reads real Prometheus metrics and scales the app inside guardrails (RBAC, cooldown, kill switch) |
 | 13 Retraining | [Phase 2](../chapter-13-retraining/cloud/README.md) · [Phase 3](../chapter-13-retraining/cloud/PRODUCTION.md) | retrain, mlflow | MLflow server on EKS, artifacts in S3 via Pod Identity, weekly CronJob |
 | 14 Safe releases | [Phase 2](../chapter-14-deployment/cloud/README.md) · [Phase 3](../chapter-14-deployment/cloud/PRODUCTION.md) | fraud-api | blue/green with Helm, ALB weighted canary, `--atomic` auto-rollback |
 | 15 Dashboards | [Phase 2](../chapter-15-dashboards/cloud/README.md) · [Phase 3](../chapter-15-dashboards/cloud/PRODUCTION.md) | monitored-api | Grafana dashboard as code + alerts |
@@ -160,10 +165,19 @@ cd ../eks-addons
 Each Phase 3 app gets its own port on the platform ALB (Step 4): Chapter **NN** answers at
 `http://<platform-alb>:80NN` (10 → `:8010`, 14 → `:8014`, 18 → `:8018`).
 
-Each chapter's routine is the same:
+Chapters 10–12 (four stages):
 
 ```bash
-cd chapter-10-kubernetes/cloud
+cd chapter-10-kubernetes          # or chapter-11-monitoring, chapter-12-aiops
+make build ship test              # Stage 3
+make harden                       # Stage 4 (see each README for its checks and drills)
+make down                         # remove this chapter's app (keeps the cluster)
+```
+
+Chapters 13–18 (three phases, until they move over):
+
+```bash
+cd chapter-13-retraining/cloud
 bash deploy.sh build    # build the image, push to ECR
 bash deploy.sh 2a && bash test.sh 2a    # Phase 2A: plain YAML
 bash deploy.sh 2b && bash test.sh 2b    # Phase 2B: Helm
@@ -171,7 +185,7 @@ bash deploy.sh 3  && bash test.sh 3     # Phase 3: production
 bash down.sh            # remove this chapter's app (keeps the cluster)
 ```
 
-Use another environment by prefixing `ENV=qa` or `ENV=prod`, e.g. `ENV=prod bash deploy.sh 3`.
+Use another environment by prefixing `ENV=qa` or `ENV=prod`, e.g. `make ship ENV=prod`.
 
 ## Step 4 — Reach the cluster: the platform ALB
 
@@ -185,7 +199,7 @@ Every service gets its own **port** on it, so you never need `port-forward` to l
 | `http://<alb>:3000` | Grafana (user `admin`) | `alb_allowed_cidrs` |
 | `http://<alb>:9090` | Prometheus | **your IP only** (no login, so `platform-up.sh` locks it to you) |
 | `http://<alb>:9093` | Alertmanager | your IP only |
-| `http://<alb>:8010` … `:8018` | Chapter 10 … 18's app, once you run its `deploy.sh 3` | anyone (set `ingress.allowedCidrs` to limit) |
+| `http://<alb>:8010` … `:8018` | Chapter 10 … 18's app (Chapters 10–12: `make ship`; 13–18: `deploy.sh 3`) | Chapters 10–12: your IP only; 13–18: anyone (set `ingress.allowedCidrs` to limit) |
 
 **In the browser:** open the landing page and click.
 
@@ -253,4 +267,4 @@ waits until AWS confirms it's gone), then the cluster and network. The tiny stat
 
 ## Where to next
 
-Start with [Chapter 10's cloud track](cloud/README.md).
+Start with [Chapter 10, Stage 3](README.md#stage-3--ship-it).

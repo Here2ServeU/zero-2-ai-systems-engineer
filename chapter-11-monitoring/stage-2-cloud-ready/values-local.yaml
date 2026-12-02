@@ -1,0 +1,9 @@
+# Stage 2 on a laptop cluster (kind/Docker Desktop): use the image `make local` built.
+image:
+  repository: zero2ai-metrics-api
+  tag: ch11-local
+  pullPolicy: IfNotPresent
+serviceMonitor:
+  enabled: false   # no Prometheus Operator on a bare laptop cluster
+env:
+  APP_VERSION: ch11-helm-local

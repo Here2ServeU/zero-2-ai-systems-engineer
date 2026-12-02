@@ -1,0 +1,14 @@
+# Stage 3 (AWS): a door on the platform load balancer, port 8011, your IP only
+# (`make ship` sets ingress.allowedCidrs). The SLO rules and the dashboard are
+# added by `make ship` from stage-2-cloud-ready/.
+env:
+  APP_VERSION: ch11-eks
+
+ingress:
+  enabled: true
+  port: 8011
+  healthcheckPath: /ready
+
+# The Grafana sidecar in kube-prometheus-stack loads this dashboard by itself.
+grafanaDashboard:
+  enabled: true

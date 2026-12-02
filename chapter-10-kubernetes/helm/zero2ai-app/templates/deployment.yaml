@@ -80,7 +80,7 @@ spec:
           {{- end }}
           readinessProbe:
             httpGet:
-              path: {{ .Values.probes.path }}
+              path: {{ default .Values.probes.path .Values.probes.readinessPath }}
               port: http
             periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
             failureThreshold: {{ .Values.probes.readiness.failureThreshold }}

@@ -1,0 +1,14 @@
+# Azure managed Prometheus reads ServiceMonitors from its OWN API group.
+apiVersion: azmonitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: metrics-api
+  namespace: zero2ai
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: metrics-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

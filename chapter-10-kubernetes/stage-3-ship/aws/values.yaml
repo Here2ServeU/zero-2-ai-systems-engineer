@@ -1,0 +1,12 @@
+# Stage 3 (AWS): what's different in the cloud, on top of stage-2-cloud-ready/values.yaml.
+#
+# A public door on the shared platform load balancer, port 8010:
+#   http://<platform-alb>:8010/health
+# Only YOUR IP may use it: `make ship` sets ingress.allowedCidrs to it.
+env:
+  APP_VERSION: ch10-eks
+
+ingress:
+  enabled: true
+  port: 8010
+  healthcheckPath: /ready

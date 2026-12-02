@@ -281,3 +281,18 @@ resource "aws_secretsmanager_secret" "llm_api_keys" {
   # new session. Prod keeps a 7-day safety window.
   recovery_window_in_days = var.environment == "prod" ? 7 : 0
 }
+
+# ----------------------------------------------------------------------------
+# Chapter 10, Stage 4: the Kyverno policy engine reads image signatures from
+# ECR to check them. Read-only registry access for its admission controller.
+# (Created always; it does nothing until Kyverno is installed.)
+# ----------------------------------------------------------------------------
+module "kyverno_role" {
+  source = "../modules/pod-identity-role"
+
+  name                = "${local.cluster_name}-kyverno"
+  cluster_name        = module.eks.cluster_name
+  namespace           = "kyverno"
+  service_account     = "kyverno-admission-controller"
+  managed_policy_arns = ["arn:${local.partition}:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"]
+}

@@ -183,6 +183,31 @@ here. No definition assumes you already know another hard word.
 - **ADR (Architecture Decision Record)** — A short note: the choice, the options, and why.
 - **Runbook** — Step-by-step instructions for when an alarm fires.
 
+## The platform chapters (Chapters 10–12, four stages)
+
+- **kind** — "Kubernetes in Docker": a free practice cluster on your laptop.
+- **Probes (startup / readiness / liveness)** — "finished starting?", "ready for visitors?",
+  "still alive?". Readiness decides who gets traffic; liveness decides who gets replaced.
+- **Topology spread** — Rules that spread copies across zones and nodes.
+- **AKS / GKE Autopilot** — Microsoft's and Google's managed Kubernetes. In Autopilot, Google runs
+  the nodes and you pay per pod.
+- **Admission policy (Kyverno)** — A guard at the cluster's door that checks every new pod, for
+  example "only signed images".
+- **Golden signals** — Traffic, errors, latency, saturation: the four numbers every service reports.
+- **Histogram** — A metric that sorts values (like response times) into buckets, so you can ask
+  "how many were under 300 ms?".
+- **SLI / SLO / error budget** — The measurement / the promise / the share you're allowed to miss.
+- **Burn rate** — How fast the error budget is being used. 1× = exactly on budget for the month.
+- **Multi-window alert** — An alarm that needs a long AND a short window to be bad, so it fires fast
+  and clears fast.
+- **promtool** — Prometheus's tool for checking and unit-testing alert rules.
+- **Trace / span / OpenTelemetry** — One request's story / one step in it / the open standard for both.
+- **Cardinality** — How many different label combinations a metric has; too many crashes Prometheus.
+- **AIOps** — Using data and models to spot and fix operational problems.
+- **z-score** — How many standard deviations a reading is from normal.
+- **Guardrail / kill switch** — A rule that limits what automation may do / one action that stops it.
+- **Audit trail** — A record of what was done, by whom (or what), and why.
+
 ## The cloud track (Chapters 10–18)
 
 - **EKS (Elastic Kubernetes Service)** — Kubernetes that AWS runs for you. Same `kubectl`

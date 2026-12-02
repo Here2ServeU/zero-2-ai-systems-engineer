@@ -1,0 +1,36 @@
+# Stage 2: the night guard as a Helm release of the shared chart.
+# No web app: a CronJob wakes it every 5 minutes; it looks, thinks, writes a
+# report (one JSON line) and goes back to sleep. Report-only until Stage 4.
+deployment:
+  enabled: false
+service:
+  enabled: false
+tests:
+  enabled: false
+
+cronJob:
+  enabled: true
+  schedule: "*/5 * * * *"
+  command: ["python", "-m", "aiops.watcher"]
+  concurrencyPolicy: Forbid   # never two guards at once (see docs/adr/0003)
+  backoffLimit: 0             # a failed run is reported, not retried in a loop
+
+env:
+  PROMETHEUS_URL: http://kube-prometheus-stack-prometheus.monitoring:9090
+  TARGET_DEPLOYMENT: metrics-api   # Chapter 11's app
+  TARGET_NAMESPACE: zero2ai
+  SIGNALS: kubernetes              # CPU % of request, memory % of limit
+  LOOKBACK_MINUTES: "15"
+  MODE: report
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+resources:
+  requests: {cpu: 50m, memory: 96Mi}
+  limits: {memory: 192Mi}

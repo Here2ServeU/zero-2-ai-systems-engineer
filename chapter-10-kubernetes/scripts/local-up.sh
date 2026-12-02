@@ -9,7 +9,8 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # the chapter folder
-IMAGE="zero2ai-fraud-api:v1.0"
+IMAGE="zero2ai-fraud-api:ch10-local"
+APP_SRC="$(cd "$HERE/../chapter-09-cicd/app" && pwd)"   # Chapter 09's cloud-ready app
 APP=zero2ai-fraud-api
 
 say()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
@@ -20,9 +21,9 @@ say "Step 1/5: checking your laptop"
 CALLED_FROM_LOCAL_UP=1 bash "$HERE/scripts/local-check.sh"
 CTX="$(kubectl config current-context)"
 
-say "Step 2/5: building the image $IMAGE (from fraud-api/)"
+say "Step 2/5: building the image $IMAGE (from chapter-09-cicd/app)"
 echo "The first build downloads Python and libraries: allow a few minutes."
-docker build -t "$IMAGE" "$HERE/fraud-api"
+docker build -t "$IMAGE" "$APP_SRC"
 ok "Image built"
 
 # minikube and kind run their OWN container engine, so an image built on your
@@ -67,10 +68,10 @@ ok "Image is available to the cluster"
 say "Step 4/5: applying the two wish-files"
 EXISTED=no
 kubectl get deployment "$APP" >/dev/null 2>&1 && EXISTED=yes
-kubectl apply -f "$HERE/deployment.yaml"
-kubectl apply -f "$HERE/service.yaml"
+kubectl apply -f "$HERE/stage-1-local/deployment.yaml"
+kubectl apply -f "$HERE/stage-1-local/service.yaml"
 if [ "$EXISTED" = yes ]; then
-  # The tag (v1.0) didn't change, so Kubernetes wouldn't notice a rebuilt image.
+  # The tag (ch10-local) didn't change, so Kubernetes wouldn't notice a rebuilt image.
   # A restart swaps the copies one by one for ones running the new image.
   echo "Already running: restarting the copies so they use the image you just built"
   kubectl rollout restart deployment "$APP"
@@ -98,4 +99,4 @@ kubectl get pods -l app="$APP"
 ok "2 copies of the fraud API are running"
 
 echo
-echo "Next:  bash scripts/local-test.sh"
+echo "Next:  make local-test   (or: bash scripts/local-test.sh)"

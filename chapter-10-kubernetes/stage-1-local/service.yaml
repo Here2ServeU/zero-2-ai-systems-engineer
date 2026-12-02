@@ -1,0 +1,14 @@
+# Stage 1, wish-file 2: the front desk. One steady address that forwards each
+# visitor to a healthy copy. Reach it with:
+#   kubectl port-forward service/zero2ai-fraud-svc 8080:80
+apiVersion: v1
+kind: Service
+metadata:
+  name: zero2ai-fraud-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: zero2ai-fraud-api
+  ports:
+    - port: 80
+      targetPort: 8000

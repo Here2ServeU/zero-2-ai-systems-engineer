@@ -1,0 +1,37 @@
+# Stage 2: the fraud API as a Helm release of the shared chart
+# (helm/zero2ai-app). The SAME file is used on your laptop (Stage 2), in the
+# cloud (Stage 3) and under the production settings (Stage 4).
+# Everything not listed here comes from helm/zero2ai-app/values.yaml.
+# image.repository and image.tag are filled in by `make`.
+
+replicaCount: 2
+
+# Chapter 09's image: gunicorn on port 8000, running as user 10001.
+containerPort: 8000
+
+env:
+  LOG_LEVEL: INFO
+
+probes:
+  path: /health           # alive?
+  readinessPath: /ready   # ready for visitors?
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001        # matches USER in chapter-09-cicd/app/Dockerfile
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# Inside the cluster only. Reach it with port-forward, like Stage 1.
+service:
+  type: ClusterIP
+  port: 80

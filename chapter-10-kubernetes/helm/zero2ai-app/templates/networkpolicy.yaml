@@ -24,6 +24,13 @@ spec:
               kubernetes.io/metadata.name: monitoring
       ports:
         - port: {{ .Values.metricsPort }}
+    {{- else if .Values.serviceMonitor.enabled }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: {{ .Values.containerPort }}
     {{- end }}
     # 3. The AWS load balancer (its IPs are inside the VPC range).
     {{- range .Values.networkPolicy.allowCidrs }}

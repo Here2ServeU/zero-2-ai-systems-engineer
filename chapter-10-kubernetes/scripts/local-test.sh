@@ -10,8 +10,10 @@
 # cluster, local or cloud.
 set -euo pipefail
 
-APP=zero2ai-fraud-api
-SVC=zero2ai-fraud-svc
+APP="${APP:-zero2ai-fraud-api}"   # Stage 2 (Helm) uses APP=fraud-api SVC=fraud-api
+SVC="${SVC:-zero2ai-fraud-svc}"
+# NAMESPACE=zero2ai for the cloud alternatives; empty = your current namespace.
+kubectl() { command kubectl ${NAMESPACE:+-n "$NAMESPACE"} "$@"; }
 
 ok()   { printf '\033[1;32m[OK] %s\033[0m\n' "$*"; }
 oops() { printf '\033[1;31m[ERROR] %s\033[0m\n' "$*" >&2; }
@@ -61,6 +63,7 @@ call() {   # call <label> <curl args...>
   echo
 }
 call "GET /health"   "$BASE/health"
+call "GET /ready"    "$BASE/ready"
 call "GET /info"     "$BASE/info"
 call "POST /predict" -X POST "$BASE/predict" -H "Content-Type: application/json" \
   -d '{"amount":950.0,"hour":3,"is_weekend":0,"amount_vs_avg":2.8,"is_large_txn":1,"is_late_night":1,"merch_txn_ct":4}'

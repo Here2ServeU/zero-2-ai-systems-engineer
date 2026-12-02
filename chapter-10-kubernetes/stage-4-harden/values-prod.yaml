@@ -1,0 +1,6 @@
+# Extra settings only for ENV=prod (make harden ENV=prod adds this file).
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 10
+pdb:
+  minAvailable: 2

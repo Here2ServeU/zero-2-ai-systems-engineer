@@ -1,0 +1,14 @@
+# Google Managed Prometheus: scrape the fraud API's /metrics every 15 seconds.
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: metrics-api
+  namespace: zero2ai
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: metrics-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

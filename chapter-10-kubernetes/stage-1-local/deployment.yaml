@@ -1,0 +1,55 @@
+# Stage 1, wish-file 1: "always keep 2 copies of the fraud API running".
+# The image is Chapter 09's cloud-ready app (gunicorn on port 8000), built on
+# your laptop by `make local` (or scripts/local-up.sh).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zero2ai-fraud-api
+  labels:
+    app: zero2ai-fraud-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: zero2ai-fraud-api
+  template:
+    metadata:
+      labels:
+        app: zero2ai-fraud-api
+    spec:
+      securityContext:
+        runAsNonRoot: true        # the image runs as user 10001, never root
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fraud-api
+          image: zero2ai-fraud-api:ch10-local
+          # Use the image built on this laptop. Never try to download it
+          # (it isn't on the internet), which is what causes ErrImagePull.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: APP_VERSION
+              value: ch10-local
+          # Startup: "has it finished starting?" (the model trains at start-up)
+          startupProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 5
+            failureThreshold: 24     # up to 2 minutes
+          # Readiness: "ready for visitors?" The Service only sends traffic
+          # to copies that pass this.
+          readinessProbe:
+            httpGet: {path: /ready, port: 8000}
+            periodSeconds: 5
+          # Liveness: "still alive?" If not, the copy is replaced.
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

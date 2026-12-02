@@ -30,8 +30,29 @@ updates:
       - /chapter-07-terraform/stage-3-ship/aws
       - /chapter-08-cloud/stage-3-ship/aws
       - /chapter-09-cicd/stage-3-ship/aws
+      - /chapter-10-kubernetes/stage-3-ship/azure
+      - /chapter-10-kubernetes/stage-3-ship/gcp
     schedule:
       interval: monthly
     groups:
       terraform-providers:
         patterns: ["*"]
+
+  # Chapters 10-12
+  - package-ecosystem: pip
+    directories:
+      - /chapter-11-monitoring/app
+      - /chapter-12-aiops/app
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-ch11-12:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories:
+      - /chapter-11-monitoring/app
+      - /chapter-12-aiops/app
+    schedule:
+      interval: weekly

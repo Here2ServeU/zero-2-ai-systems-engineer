@@ -5,7 +5,35 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 
 ## [Unreleased]
 
-### Changed
+### Changed (Batch 2: Chapters 10-12 on the four-stage path)
+- **Chapter 10 (Kubernetes):** runs Chapter 09's cloud-ready image (gunicorn on 8000, `/ready`,
+  user 10001) in every stage. Stage 1: kind (3 nodes, 2 pretend zones) or Docker Desktop with
+  plain YAML. Stage 2: the shared chart with layered values per stage, rendered and
+  schema-checked offline. Stage 3: the existing EKS platform Terraform + `make build ship test`,
+  with runnable AKS and GKE Autopilot alternatives (Terraform + registry). Stage 4: HPA, PDB,
+  zone spread, NetworkPolicy, and **Kyverno refusing any fraud-api image not signed by the
+  Chapter 09 release workflow** (new read-only ECR Pod Identity role for Kyverno).
+- **Chapter 11 (Observability):** the fraud API now reports the golden signals at `/metrics`
+  (multiprocess-safe under gunicorn, bounded labels) and sends OpenTelemetry traces. Stage 1:
+  app + Prometheus + Grafana + Jaeger + traffic in Docker Compose, with break/slow drills.
+  Stage 2: a 99.5% SLO with multi-window burn-rate alerts, unit-tested with promtool (5
+  scenarios). Stages 3-4: ServiceMonitor, PrometheusRule, dashboard as code, an in-cloud alert
+  drill; Azure Monitor and Google Managed Prometheus equivalents.
+- **Chapter 12 (AIOps):** the night guard rewritten as a tested package (engine, guardrails,
+  Prometheus source, Kubernetes client, watcher). Report-only until Stage 4; then +1 copy per
+  action, a cap, a 10-minute cooldown stored on the target, human approval above 4 copies, a
+  ConfigMap kill switch, RBAC on named objects only, and an audit trail in Kubernetes Events.
+- **Shared chart 1.1.0** (backward-compatible): `probes.readinessPath`, ServiceMonitor on the main
+  port when `metricsPort` is 0 (and NetworkPolicy lets Prometheus in), `prometheusRule.groups`.
+- New CI workflow `ch10-12-ci.yml`; `validate-chart.sh` renders the new stage values.
+
+### Removed (Batch 2)
+- `chapter-10-kubernetes/cloud/` (phases 2A/2B/3), `chapter-11-monitoring/cloud/` and the
+  single-file apps, `chapter-12-aiops/cloud/` and the single-file scripts. Their content moved
+  into the four stages.
+
+
+### Changed (Batch 1: Chapters 07-09)
 - **Chapters 07–09 rebuilt on the four-stage path**: build it locally → make it cloud-ready →
   ship it (AWS, with Azure and Google Cloud alternatives) → harden it. Each chapter now has a
   `Makefile`, `stage-1-local/` … `stage-4-harden/`, unit tests that run without a cloud account,

@@ -49,4 +49,4 @@ echo
 bash "$SCRIPTS_DIR/urls.sh"
 echo
 ok "Platform ready. Open the landing page above in your browser (new ALBs need 1-3 minutes for DNS)."
-echo "Next: pick a chapter's cloud/README.md (start with chapter-10-kubernetes/cloud)."
+echo "Next: Chapter 10, Stage 3:  cd chapter-10-kubernetes && make build ship test"

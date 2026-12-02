@@ -1,4 +1,4 @@
-{{- if and .Values.serviceMonitor.enabled (gt (int .Values.metricsPort) 0) }}
+{{- if .Values.serviceMonitor.enabled }}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -10,7 +10,9 @@ spec:
     matchLabels:
       {{- include "app.selectorLabels" . | nindent 6 }}
   endpoints:
-    - port: metrics
+    # Apps with a separate metrics port (metricsPort > 0) are scraped there;
+    # apps that serve /metrics on their main port are scraped on "http".
+    - port: {{ if gt (int .Values.metricsPort) 0 }}metrics{{ else }}http{{ end }}
       path: {{ .Values.serviceMonitor.path }}
       interval: {{ .Values.serviceMonitor.interval }}
 {{- end }}

@@ -1,0 +1,21 @@
+[project]
+name = "zero2ai-aiops"
+version = "0.12.0"
+description = "Zero2AI night guard: metrics in, safe actions out (Chapter 12)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, B: likely bugs, S: security, UP: modern Python
+select = ["E", "F", "I", "B", "S", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"] # assert is how pytest checks things
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --cov=aiops --cov-report=term-missing"

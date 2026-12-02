@@ -1,0 +1,4 @@
+# Stage 3 (AWS): same as Stage 2, watching the REAL metrics-api on EKS.
+# Still report-only: it writes what it WOULD do, and changes nothing.
+env:
+  MODE: report

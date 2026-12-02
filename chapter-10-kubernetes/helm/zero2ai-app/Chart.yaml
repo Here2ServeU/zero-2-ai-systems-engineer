@@ -5,7 +5,7 @@ description: >-
   Each chapter installs it with its own values file: same templates,
   different settings.
 type: application
-version: 1.0.0
+version: 1.1.0
 appVersion: "v1.0"
 keywords: [zero2ai, flask, mlops, eks]
 maintainers:

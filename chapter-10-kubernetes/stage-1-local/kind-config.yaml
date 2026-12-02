@@ -1,0 +1,14 @@
+# A three-node practice cluster on your laptop, with two pretend
+# "availability zones", so Stage 2 can show copies spreading across zones.
+#   kind create cluster --name zero2ai --config stage-1-local/kind-config.yaml
+#   (or: make cluster)
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+    labels:
+      topology.kubernetes.io/zone: zone-a
+  - role: worker
+    labels:
+      topology.kubernetes.io/zone: zone-b

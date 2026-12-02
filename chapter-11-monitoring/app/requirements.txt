@@ -1,0 +1,10 @@
+# Runtime dependencies, pinned. Chapter 09's set plus metrics and tracing.
+flask==3.1.3
+gunicorn==27.0.1
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.9.1
+prometheus-client==0.26.0
+opentelemetry-sdk==1.45.3
+opentelemetry-exporter-otlp-proto-http==1.45.3
+opentelemetry-instrumentation-flask==0.66b3

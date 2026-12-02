@@ -53,7 +53,7 @@ Each chapter adds **one block** to the bank. Every block has three names:
 
 Your progress is tracked in [PROGRESS.md](PROGRESS.md).
 
-> Chapters 07–09 have been rebuilt on the four-stage path below. Chapters 10–18 are being moved
+> Chapters 07–12 have been rebuilt on the four-stage path below. Chapters 13–18 are being moved
 > to the same path next; until then they keep their three-phase layout (`README.md`,
 > `cloud/README.md`, `cloud/PRODUCTION.md`).
 

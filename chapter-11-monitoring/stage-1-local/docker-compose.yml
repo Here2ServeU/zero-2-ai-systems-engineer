@@ -1,0 +1,72 @@
+# Stage 1: the health monitor on your laptop.
+#
+#   fraud-api (metrics-api)  :8000  the teller, now reporting its vital signs at /metrics
+#   prometheus               :9090  collects the numbers every 5s, runs the SLO alert rules
+#   grafana                  :3000  draws them (dashboard: "Fraud API: golden signals & SLO")
+#   jaeger                   :16686 shows traces: one request, step by step
+#   traffic                         a steady trickle of customers, so the charts move
+#
+# make local  (renders the rules, then: docker compose up -d --build)
+name: zero2ai-ch11
+
+services:
+  metrics-api:
+    build: ../app
+    image: zero2ai-metrics-api:ch11-local
+    ports: ["8000:8000"]
+    environment:
+      APP_VERSION: ch11-local
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: fraud-api
+      # Practice knobs: `make break` / `make slow` / `make fix` change these.
+      CHAOS_ERROR_RATE: ${CHAOS_ERROR_RATE:-0}
+      CHAOS_DELAY_MS: ${CHAOS_DELAY_MS:-0}
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports: ["9090:9090"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.generated.yaml:/etc/prometheus/rules/slo.yaml:ro
+    depends_on: [metrics-api]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"        # laptop only: no login screen
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-locally}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../stage-2-cloud-ready/dashboard.json:/var/lib/grafana/dashboards/fraud-api-slo.json:ro   # same file the cloud uses
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.64.0
+    ports: ["16686:16686"]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    restart: unless-stopped
+
+  traffic:
+    image: curlimages/curl:8.11.1
+    depends_on: [metrics-api]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          curl -s -o /dev/null -X POST http://metrics-api:8000/predict -H 'Content-Type: application/json' \
+            -d '{"amount":120.0,"hour":14,"is_weekend":0,"amount_vs_avg":1.1,"is_large_txn":0,"is_late_night":0,"merch_txn_ct":30}'
+          curl -s -o /dev/null -X POST http://metrics-api:8000/predict -H 'Content-Type: application/json' \
+            -d '{"amount":950.0,"hour":3,"is_weekend":1,"amount_vs_avg":2.8,"is_large_txn":1,"is_late_night":1,"merch_txn_ct":4}'
+          sleep 0.5
+        done
+    restart: unless-stopped
