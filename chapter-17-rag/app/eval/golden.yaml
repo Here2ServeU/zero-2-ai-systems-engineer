@@ -1,0 +1,32 @@
+# The library's exam: questions people really ask, and which policy should answer them.
+# `make eval` searches for each one; the build fails if too few find the right policy.
+# Add a question every time someone asks something the library got wrong.
+min_hit_at_3: 0.85        # 85%+ of answerable questions find the right policy in the top 3
+min_refusal_rate: 1.0     # every out-of-scope question is refused (no LLM call, no money spent)
+
+questions:
+  - {q: "What documents do I need to open an account?", doc: kyc-requirements}
+  - {q: "How long are KYC records retained after an account closes?", doc: kyc-requirements}
+  - {q: "What do we collect for a business customer with a 30% owner?", doc: kyc-requirements}
+  - {q: "Which customers need enhanced due diligence?", doc: customer-due-diligence}
+  - {q: "How often must risk ratings be reviewed?", doc: customer-due-diligence}
+  - {q: "Who approves opening an account for a politician?", doc: customer-due-diligence}
+  - {q: "How fast must we file a SAR?", doc: aml-reporting}
+  - {q: "Can we tell a customer we reported them?", doc: aml-reporting}
+  - {q: "When is a suspicious activity report required?", doc: aml-reporting}
+  - {q: "Do cash deposits over 10,000 dollars need a report?", doc: currency-transaction-reporting}
+  - {q: "Is splitting a big cash deposit into small ones allowed?", doc: currency-transaction-reporting}
+  - {q: "What kinds of anomalies must transaction monitoring detect?", doc: transaction-monitoring}
+  - {q: "What happens to an alert after it is raised?", doc: transaction-monitoring}
+  - {q: "What happens if a customer matches the OFAC list?", doc: sanctions-screening}
+  - {q: "How often are screening lists refreshed?", doc: sanctions-screening}
+  - {q: "What must we reproduce for a regulator about an automated decision?", doc: recordkeeping-auditability}
+  - {q: "How long do we keep records of model versions and training data?", doc: recordkeeping-auditability}
+  - {q: "How often must a fraud model be revalidated?", doc: model-governance}
+  - {q: "Can a model with low recall go to production?", doc: model-governance}
+
+out_of_scope:
+  - "What is the weather in Paris tomorrow?"
+  - "Who won the football world cup?"
+  - "Give me a recipe for pancakes."
+  - "Write a poem about the sea."

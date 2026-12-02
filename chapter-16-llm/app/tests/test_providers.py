@@ -122,6 +122,10 @@ def test_fake_provider_answers_from_context_and_cites_it():
     c = fake.complete(SYSTEM, [{"role": "user", "content": ctx}], 200)
     assert c.text == "KYC records are kept for five years. [1]"
     assert c.tokens_in > 0 and c.tokens_out > 0
+    titled = fake.complete(
+        SYSTEM, [{"role": "user", "content": "[1] (AML) File within 30 days. X"}], 200
+    )
+    assert titled.text == "File within 30 days. [1]"
     plain = fake.complete(SYSTEM, MSGS, 200)
     assert "practice provider" in plain.text
 

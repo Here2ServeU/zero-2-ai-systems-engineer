@@ -1,0 +1,39 @@
+# Stage 4: two copies across zones, only reachable from this namespace, and
+# alarms for a library that can't reach its desk or keeps saying "I don't know".
+replicaCount: 2
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+pdb:
+  enabled: true
+  minAvailable: 1
+topologySpread:
+  enabled: true
+networkPolicy:
+  enabled: true
+
+prometheusRule:
+  enabled: true
+  groups:
+    - name: rag-library
+      rules:
+        - alert: RagGatewayErrors
+          expr: |
+            sum(rate(rag_requests_total{job="rag-api",outcome="error"}[10m]))
+              / sum(rate(rag_requests_total{job="rag-api",outcome=~"answered|refused|error"}[10m])) > 0.05
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "More than 5% of library questions fail because the gateway didn't answer"
+            runbook: "chapter-17-rag/docs/runbook.md#raggatewayerrors"
+        - alert: RagRefusingTooMuch
+          expr: |
+            sum(rate(rag_requests_total{job="rag-api",outcome="refused"}[1h]))
+              / sum(rate(rag_requests_total{job="rag-api",outcome=~"answered|refused"}[1h])) > 0.3
+          for: 30m
+          labels: {severity: warning}
+          annotations:
+            summary: "The library says 'I don't know' to more than 30% of questions"
+            runbook: "chapter-17-rag/docs/runbook.md#ragrefusingtoomuch"

@@ -97,7 +97,10 @@ class FakeProvider(Provider):
 
     def complete(self, system: str, messages: list[dict], max_tokens: int) -> Completion:
         prompt = messages[-1]["content"]
-        match = re.search(r"\[1\]\s*(.+?)(?:(?<=[.!?])\s|\n|$)", prompt, flags=re.S)
+        # "[1] (Optional title) First sentence. ..." -> "First sentence. [1]"
+        match = re.search(
+            r"\[1\]\s*(?:\([^)]*\)\s*)?(.+?)(?:(?<=[.!?])\s|\n|$)", prompt, flags=re.S
+        )
         if match:
             text = f"{match.group(1).strip()} [1]"
         else:

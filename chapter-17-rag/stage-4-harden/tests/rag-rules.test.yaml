@@ -1,0 +1,48 @@
+# promtool test rules (make check extracts the rules to rag-rules.plain.yaml first).
+rule_files: [rag-rules.plain.yaml]
+evaluation_interval: 1m
+
+tests:
+  - name: gateway failures page
+    interval: 1m
+    input_series:
+      - series: 'rag_requests_total{job="rag-api",outcome="answered"}'
+        values: "0+80x30"
+      - series: 'rag_requests_total{job="rag-api",outcome="refused"}'
+        values: "0+10x30"
+      - series: 'rag_requests_total{job="rag-api",outcome="error"}'
+        values: "0+10x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RagGatewayErrors
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "More than 5% of library questions fail because the gateway didn't answer"
+              runbook: "chapter-17-rag/docs/runbook.md#raggatewayerrors"
+  - name: 40% refusals for an hour warns; 10% doesn't
+    interval: 5m
+    input_series:
+      - series: 'rag_requests_total{job="rag-api",outcome="answered"}'
+        values: "0+60x30"
+      - series: 'rag_requests_total{job="rag-api",outcome="refused"}'
+        values: "0+40x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: RagRefusingTooMuch
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "The library says 'I don't know' to more than 30% of questions"
+              runbook: "chapter-17-rag/docs/runbook.md#ragrefusingtoomuch"
+  - name: a healthy library is quiet
+    interval: 5m
+    input_series:
+      - series: 'rag_requests_total{job="rag-api",outcome="answered"}'
+        values: "0+90x30"
+      - series: 'rag_requests_total{job="rag-api",outcome="refused"}'
+        values: "0+10x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: RagRefusingTooMuch
+        exp_alerts: []

@@ -1,0 +1,45 @@
+# Stage 1: the library on your laptop, with Chapter 16's translator's desk behind it.
+#
+#   rag-api  :8017  POST /ask. Searches the bank's policies, then asks the gateway.
+#   llm-api         Chapter 16's gateway. No port on your laptop: only the library talks to it.
+#
+# make local                     free: the gateway's practice provider answers from the passages
+# make local PROVIDER=anthropic  real answers; the key goes to the GATEWAY only, from your shell
+name: zero2ai-ch17
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+services:
+  llm-api:
+    <<: *hardened
+    build: ../../chapter-16-llm/app
+    image: zero2ai-llm-api:ch17-local
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      LLM_MODEL: ${LLM_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      interval: 3s
+      retries: 20
+
+  rag-api:
+    <<: *hardened
+    build: ../app
+    image: zero2ai-rag-api:ch17-local
+    ports: ["127.0.0.1:8017:8000"]
+    environment:
+      GATEWAY_URL: http://llm-api:8000       # no key here: the library only knows where the desk is
+    depends_on:
+      llm-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      interval: 3s
+      retries: 20

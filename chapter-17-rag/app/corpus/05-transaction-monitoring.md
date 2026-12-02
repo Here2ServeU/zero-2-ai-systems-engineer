@@ -1,0 +1,3 @@
+# Transaction Monitoring Standards
+
+All transactions are screened in real time against the institution's risk rules and in batch against behavioral models. Monitoring must detect velocity anomalies (an unusual number of transactions per account in a short window), amount anomalies (transactions that deviate from the customer's established baseline), geographic anomalies (transactions originating far from the customer's home location), and known fraud typologies. Each alert is assigned to an analyst, investigated, and dispositioned as a false positive or escalated for SAR review. Alert disposition reasoning must be documented and auditable.

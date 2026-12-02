@@ -35,3 +35,6 @@ chapter-15-dashboards/.venv/
 chapter-15-dashboards/stage-4-harden/tests/*.plain.yaml
 chapter-16-llm/.venv/
 chapter-16-llm/stage-4-harden/tests/*.plain.yaml
+chapter-17-rag/.venv/
+chapter-17-rag/app/index/
+chapter-17-rag/stage-4-harden/tests/*.plain.yaml

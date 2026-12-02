@@ -1,0 +1,3 @@
+# Know Your Customer (KYC) Requirements
+
+Before onboarding any customer, a financial institution must verify the customer's identity using reliable, independent source documents. For an individual, the required documents are a government-issued photo identification (such as a passport or driver's license), proof of current residential address dated within the last 90 days (such as a utility bill or bank statement), and a valid taxpayer identification number. For a business customer, the institution must additionally collect certificate of incorporation, beneficial ownership information for any party owning 25 percent or more, and the identities of authorized signatories. KYC records must be retained for a minimum of five years after the account is closed.

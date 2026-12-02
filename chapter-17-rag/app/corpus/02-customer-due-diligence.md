@@ -1,0 +1,3 @@
+# Customer Due Diligence and Risk Rating
+
+Every customer is assigned a risk rating of low, medium, or high at onboarding based on geography, product, channel, and expected transaction behavior. High-risk customers, including politically exposed persons (PEPs) and customers in high-risk jurisdictions, require Enhanced Due Diligence (EDD): senior management approval to open the account, additional documentation on source of funds and source of wealth, and more frequent ongoing review. Risk ratings must be reviewed at least annually and whenever a triggering event, such as a large unexpected transaction, occurs.

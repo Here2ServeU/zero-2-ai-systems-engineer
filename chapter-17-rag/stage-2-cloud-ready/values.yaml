@@ -1,0 +1,33 @@
+# Stage 2: the library as release "rag-api" of the shared chart. No Ingress:
+# Chapter 18's front door is the only public way in. No LLM key: it asks the
+# gateway (Chapter 16's llm-api Service) over the cluster network.
+replicaCount: 1
+containerPort: 8000
+
+env:
+  GATEWAY_URL: http://llm-api
+  RAG_TOP_K: "3"
+  RAG_MIN_SCORE: "0.08"       # below this the library says "I don't know" without asking the robot
+
+probes:
+  path: /health
+  readinessPath: /ready
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 256Mi}
+
+serviceMonitor:
+  enabled: true
+  interval: 15s
+
+tests:
+  enabled: true

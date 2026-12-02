@@ -1,0 +1,4 @@
+# Stage 3 (AWS): nothing cloud-specific to add. The index is inside the image,
+# the gateway is found by its Service name, and there is no key to fetch.
+env:
+  GATEWAY_URL: http://llm-api

@@ -1,0 +1,2 @@
+# Optional: a small neural embedder (EMBEDDER=fastembed). Adds onnxruntime (~100 MB).
+fastembed==0.9.1
