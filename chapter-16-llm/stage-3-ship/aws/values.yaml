@@ -1,0 +1,11 @@
+# Stage 3 (AWS): the provider key comes from AWS Secrets Manager
+# (zero2ai/<env>/llm-api-keys, made by Chapter 10's Terraform; fill it with
+# chapter-10-kubernetes/scripts/put-llm-secret.sh). External Secrets copies it
+# into a Kubernetes Secret; the pod reads it as an environment variable.
+# `make ship PROVIDER=...` turns this on for real providers; PROVIDER=fake needs no key.
+externalSecret:
+  enabled: false
+  region: us-east-1
+  remoteKey: zero2ai/dev/llm-api-keys
+  keys: []
+  refreshInterval: 1h

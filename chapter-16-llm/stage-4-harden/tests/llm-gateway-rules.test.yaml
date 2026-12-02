@@ -1,0 +1,59 @@
+# promtool test rules (make check extracts the rules to llm-gateway-rules.plain.yaml first).
+rule_files: [llm-gateway-rules.plain.yaml]
+evaluation_interval: 1m
+
+tests:
+  - name: 10% provider errors page; 1% doesn't
+    interval: 1m
+    input_series:
+      - series: 'llm_requests_total{job="llm-api",outcome="ok"}'
+        values: "0+90x30"
+      - series: 'llm_requests_total{job="llm-api",outcome="provider_error"}'
+        values: "0+10x30"
+      - series: 'llm_requests_total{job="llm-api",outcome="timeout"}'
+        values: "0+0x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LLMGatewayErrors
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "More than 5% of LLM calls fail at the provider"
+              runbook: "chapter-16-llm/docs/runbook.md#llmgatewayerrors"
+  - name: healthy traffic stays quiet
+    interval: 1m
+    input_series:
+      - series: 'llm_requests_total{job="llm-api",outcome="ok"}'
+        values: "0+99x30"
+      - series: 'llm_requests_total{job="llm-api",outcome="provider_error"}'
+        values: "0+1x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LLMGatewayErrors
+        exp_alerts: []
+  - name: spending $6 in an hour warns
+    interval: 1m
+    input_series:
+      - series: 'llm_cost_usd_total{job="llm-api",provider="anthropic",model="m"}'
+        values: "0+0.1x70"
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: LLMSpendHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "More than $5* spent on LLM calls in the last hour"
+              runbook: "chapter-16-llm/docs/runbook.md#llmspendhigh"
+  - name: a missing key fires at once
+    interval: 1m
+    input_series:
+      - series: 'llm_requests_total{job="llm-api",outcome="not_configured"}'
+        values: "0 0 3 6"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: LLMGatewayNotConfigured
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "Requests are arriving but the gateway has no provider key"
+              runbook: "chapter-16-llm/docs/runbook.md#llmgatewaynotconfigured"

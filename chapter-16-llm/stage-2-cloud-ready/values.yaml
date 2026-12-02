@@ -1,0 +1,33 @@
+# Stage 2: the LLM gateway as release "llm-api" of the shared chart.
+# No Ingress, on purpose: only apps inside the cluster (Chapter 17's library,
+# Chapter 18's front door) may ask it anything. It holds the keys; they don't.
+replicaCount: 1
+containerPort: 8000
+
+env:
+  LLM_PROVIDER: fake          # free practice answers; Stage 3 chooses a real provider
+  MAX_OUTPUT_TOKENS: "512"
+  LLM_TIMEOUT_SECONDS: "30"
+
+probes:
+  path: /health
+  readinessPath: /ready       # not ready until its provider key is there
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 256Mi}
+
+serviceMonitor:
+  enabled: true
+  interval: 15s
+
+tests:
+  enabled: true

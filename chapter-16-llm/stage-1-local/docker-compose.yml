@@ -1,0 +1,29 @@
+# Stage 1: the translator's desk on your laptop.
+#
+#   llm-api  :8016   POST /v1/chat. Free by default (LLM_PROVIDER=fake).
+#
+# make local                     free, no key: the practice provider
+# make local PROVIDER=anthropic  real answers; reads ANTHROPIC_API_KEY from YOUR shell, never from a file
+name: zero2ai-ch16
+
+services:
+  llm-api:
+    build: ../app
+    image: zero2ai-llm-api:ch16-local
+    ports: ["127.0.0.1:8016:8000"]
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      LLM_MODEL: ${LLM_MODEL:-}
+      # Only the variable NAMES are here; the values come from your shell when you run make.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 3s
+      retries: 20
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped

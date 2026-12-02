@@ -1,5 +1,0 @@
-flask
-anthropic
-openai
-google-genai
-python-dotenv

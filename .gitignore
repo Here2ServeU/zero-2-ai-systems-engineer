@@ -33,3 +33,5 @@ chapter-14-deployment/.venv/
 chapter-14-deployment/stage-1-local/router/nginx.conf
 chapter-15-dashboards/.venv/
 chapter-15-dashboards/stage-4-harden/tests/*.plain.yaml
+chapter-16-llm/.venv/
+chapter-16-llm/stage-4-harden/tests/*.plain.yaml

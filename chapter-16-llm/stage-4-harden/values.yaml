@@ -1,0 +1,56 @@
+# Stage 4: two copies, spread across zones, only reachable from this namespace,
+# and alarms for the things that hurt with LLMs: errors, slowness, spend, a missing key.
+replicaCount: 2
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+pdb:
+  enabled: true
+  minAvailable: 1
+topologySpread:
+  enabled: true
+networkPolicy:
+  enabled: true               # only pods in zero2ai (and Prometheus) may connect
+
+env:
+  LLM_MAX_RETRIES: "2"
+  # Practice prices (*) for the cost counter, USD per million tokens. Set your provider's real ones.
+  PRICE_INPUT_PER_MTOK: "1.0"
+  PRICE_OUTPUT_PER_MTOK: "5.0"
+
+prometheusRule:
+  enabled: true
+  groups:
+    - name: llm-gateway
+      rules:
+        - alert: LLMGatewayErrors
+          expr: |
+            sum(rate(llm_requests_total{job="llm-api",outcome=~"provider_error|timeout"}[10m]))
+              / sum(rate(llm_requests_total{job="llm-api",outcome=~"ok|provider_error|timeout"}[10m])) > 0.05
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "More than 5% of LLM calls fail at the provider"
+            runbook: "chapter-16-llm/docs/runbook.md#llmgatewayerrors"
+        - alert: LLMGatewaySlow
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(llm_request_duration_seconds_bucket{job="llm-api"}[10m]))) > 20
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "p95 answer time above 20 s"
+            runbook: "chapter-16-llm/docs/runbook.md#llmgatewayslow"
+        - alert: LLMSpendHigh
+          expr: sum(increase(llm_cost_usd_total{job="llm-api"}[1h])) > 5
+          labels: {severity: warning}
+          annotations:
+            summary: "More than $5* spent on LLM calls in the last hour"
+            runbook: "chapter-16-llm/docs/runbook.md#llmspendhigh"
+        - alert: LLMGatewayNotConfigured
+          expr: sum(increase(llm_requests_total{job="llm-api",outcome="not_configured"}[5m])) > 0
+          labels: {severity: critical}
+          annotations:
+            summary: "Requests are arriving but the gateway has no provider key"
+            runbook: "chapter-16-llm/docs/runbook.md#llmgatewaynotconfigured"
