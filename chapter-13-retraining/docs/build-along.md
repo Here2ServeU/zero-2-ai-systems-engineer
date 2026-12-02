@@ -28,6 +28,6 @@
 ## Stuck? cards
 | Error | Fix |
 |---|---|
-| `PG_PASSWORD ... run 'make local' first` | Run `make local`: it writes `stage-1-local/.env`. |
+| `PG_PASSWORD ... run make local first` | Run `make local`: it writes `stage-1-local/.env`. |
 | `"decision": "error"` with `Connection refused` | MLflow isn't up yet: `docker compose -f stage-1-local/docker-compose.yml ps`. |
 | `No database secret yet` (Stage 4) | Run `make db` first (about 10 minutes). |

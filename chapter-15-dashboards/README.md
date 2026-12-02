@@ -135,7 +135,7 @@ save on-screen edits, and `make break` turns the error panel red.
 
 | You see | Fix |
 |---|---|
-| `GRAFANA_ADMIN_PASSWORD ... run 'make local' first` | Run `make local`: it writes `stage-1-local/.env`. |
+| `GRAFANA_ADMIN_PASSWORD ... run make local first` | Run `make local`: it writes `stage-1-local/.env`. |
 | Panels say "No data" for a minute | Prometheus needs a few scrapes; rates need 5 minutes for the 5-minute panels. |
 | **Releases** and **Robots** rows are empty | Expected on a laptop: they read Argo Rollouts and Kubernetes (Stage 3). |
 | Port 3015/9015/8015 in use | Change the left-hand port in `stage-1-local/docker-compose.yml`. |

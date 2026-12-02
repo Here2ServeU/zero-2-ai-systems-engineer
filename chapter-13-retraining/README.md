@@ -165,7 +165,7 @@ champion? Then `make rollback-local` and `make status`: what changed, and how lo
 
 | You see | Fix |
 |---|---|
-| `PG_PASSWORD ... run 'make local' first` | Run `make local`: it writes `stage-1-local/.env`. |
+| `PG_PASSWORD ... run make local first` | Run `make local`: it writes `stage-1-local/.env`. |
 | `"decision": "error"`, `Connection refused` | MLflow is still starting. `docker compose -f stage-1-local/docker-compose.yml ps`, wait for `healthy`. |
 | Port 5013 in use | Change `127.0.0.1:5013:5000` in `stage-1-local/docker-compose.yml`. |
 | You want a clean slate | `make local-down` deletes the laptop registry; then `make local` and `make first`. |

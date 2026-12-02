@@ -14,7 +14,7 @@ services:
     environment:
       POSTGRES_USER: mlflow
       POSTGRES_DB: mlflow
-      POSTGRES_PASSWORD: ${PG_PASSWORD:?run 'make local' first: it creates stage-1-local/.env}
+      POSTGRES_PASSWORD: "${PG_PASSWORD:?run make local first (it creates stage-1-local/.env)}"
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mlflow -d mlflow"]

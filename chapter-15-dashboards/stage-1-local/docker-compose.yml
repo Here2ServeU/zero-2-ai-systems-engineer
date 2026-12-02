@@ -36,7 +36,7 @@ services:
     image: grafana/grafana:11.4.0
     ports: ["127.0.0.1:3015:3000"]
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run 'make local' first: it creates stage-1-local/.env}
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?run make local first (it creates stage-1-local/.env)}"
       GF_AUTH_ANONYMOUS_ENABLED: "true"      # laptop only: look without logging in ...
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer     # ... but only look
       GF_USERS_ALLOW_SIGN_UP: "false"

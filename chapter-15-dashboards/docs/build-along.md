@@ -27,6 +27,6 @@
 ## Stuck? cards
 | Error | Fix |
 |---|---|
-| `GRAFANA_ADMIN_PASSWORD ... run 'make local' first` | Run `make local`: it writes `stage-1-local/.env`. |
+| `GRAFANA_ADMIN_PASSWORD ... run make local first` | Run `make local`: it writes `stage-1-local/.env`. |
 | `committed JSON is up to date` test fails | You edited the Python: run `make dashboards`. |
 | `metrics nobody produces (typo?)` | Fix the metric name, or add a real metric to `catalog.py` with who produces it. |
