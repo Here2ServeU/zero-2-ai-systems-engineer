@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # put-llm-secret.sh <env>: copy the LLM API keys from YOUR shell's environment
 # into AWS Secrets Manager (secret <project>/<env>/llm-api-keys, created by
-# Terraform). Phase 3 of Chapters 16-18 reads them from there.
+# Terraform). Stage 3 of Chapter 16 reads them from there.
 #
 #   export ANTHROPIC_API_KEY=sk-ant-...      # any of the three
 #   export GEMINI_API_KEY=...

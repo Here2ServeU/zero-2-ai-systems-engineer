@@ -5,11 +5,11 @@
 #   aws-load-balancer-controller  turns Ingress / LoadBalancer Services into
 #                                 real AWS load balancers (Chapters 10, 14, 18)
 #   metrics-server                CPU/memory numbers for `kubectl top` and the
-#                                 HorizontalPodAutoscaler (Phase 3 everywhere)
+#                                 HorizontalPodAutoscaler (Stage 4 everywhere)
 #   kube-prometheus-stack         Prometheus + Grafana + Alertmanager
 #                                 (Chapters 11, 12, 15, 18)
 #   external-secrets              copies AWS Secrets Manager values into
-#                                 Kubernetes Secrets (Chapters 16-18, Phase 3)
+#                                 Kubernetes Secrets (Chapters 13, 16, 18)
 #   cluster-autoscaler            adds/removes nodes when pods don't fit
 #
 # Run AFTER ../eks for the same environment. It finds the cluster by name, so

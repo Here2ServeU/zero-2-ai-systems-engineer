@@ -72,8 +72,7 @@ ends with `make down` so nothing keeps charging you. See the
 Type them once so you know what happens and can fix it when it breaks; after that, `make` does
 the same steps for you. `make help` in any chapter lists the targets.
 
-> **Chapters 07–15** are on the four-stage path now. **Chapters 16–18** still use the three-phase
-> layout described below and are moving to the four stages next.
+> **Every chapter from 07 to 18** is on the four-stage path.
 
 From here on, **every chapter builds a platform that companies hire for**, and each one plugs into
 the platform you built in the chapter before:
@@ -86,26 +85,11 @@ the platform you built in the chapter before:
 | [13 — The Weather Station (Drift & retraining)](chapter-13-retraining) | MLOps continuous-training platform: drift checks, promotion gates, model registry | MLOps Engineer |
 | [14 — The Test Kitchen (Progressive delivery)](chapter-14-deployment) | Progressive delivery platform: canary, analysis, automatic rollback (Argo Rollouts) | Release Engineer, DevOps Engineer |
 | [15 — The Control Room (Dashboards as code)](chapter-15-dashboards) | Dashboards-as-code and cost visibility platform (Grafana, OpenCost) | SRE, Observability Engineer, FinOps |
-| [16 — Talk to a smart writing robot (LLM)](chapter-16-llm) | LLM application (AI gateway) platform | AI Engineer, AI Platform Engineer |
-| [17 — Give the robot your own notes to read (RAG)](chapter-17-rag) | Enterprise knowledge (RAG) platform | AI Engineer, ML Engineer |
-| [18 — Run the smart robot for real (Production LLM)](chapter-18-prodllm) | Production GenAI (LLMOps) platform — the capstone | LLMOps Engineer, AI Platform Engineer |
+| [16 — The Translator's Desk (LLM gateway)](chapter-16-llm) | LLM gateway: one key, provider adapters, retries, token and cost accounting | AI Engineer, AI Platform Engineer |
+| [17 — The Library (RAG)](chapter-17-rag) | Enterprise knowledge (RAG) platform: search, citations, refusal, an evaluation gate | AI Engineer, ML Engineer |
+| [18 — The Open-for-Business Sign (capstone)](chapter-18-prodllm) | Production GenAI front door: keys, budgets, guardrails, shared cache, canary releases, SLOs, a readiness review | LLMOps Engineer, AI Platform Engineer |
 
-### How Chapters 16–18 work today: three phases
-
-Big companies never put a brand-new idea straight into production. They try it small, move it
-somewhere real, then harden it. You'll do exactly the same, in every chapter:
-
-| Phase | Where it runs | What you do | Cost |
-|---|---|---|---|
-| **Phase 1 — Build it on your laptop** | Your computer | Learn the new idea step by step, then pack it into a container. | Free |
-| **Phase 2 — Promote it to the cloud** | AWS (EKS) | **2A:** run it with plain Kubernetes YAML. **2B:** package it with Helm and test it the same way you did on your laptop. | Costs money while it runs |
-| **Phase 3 — Run it like a Fortune 500 company** | AWS (EKS) | Production settings: autoscaling, no-downtime safety nets, security, alerts, dashboards, secrets, plus how real teams run it (SLOs, runbooks, cost control, a readiness checklist). | Costs money while it runs |
-
-Each chapter's `README.md` is Phase 1. Its `cloud/README.md` is Phase 2 and its
-`cloud/PRODUCTION.md` is Phase 3. Phase 1 is always free, and you can stop there and still
-learn the whole idea.
-
-Before your first cloud stage or phase (Chapter 10 Stage 3 onward), build the shared cloud platform once:
+Before your first cloud stage (Chapter 10 Stage 3 onward), build the shared cloud platform once:
 **[chapter-10-kubernetes/PLATFORM.md](chapter-10-kubernetes/PLATFORM.md)** (Terraform for the
 cluster and image registries, Helm for the add-ons). One shared **Application Load Balancer** is
 its front door: open its landing page in your browser (or `curl` it) to reach Grafana,

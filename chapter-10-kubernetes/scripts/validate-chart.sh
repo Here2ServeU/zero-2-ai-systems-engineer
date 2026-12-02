@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # validate-chart.sh: render the shared chart with EVERY chapter's values
-# (Stages 2-4 for Chapters 10-14, Phases 2B/3 for 16-18; Chapter 15 ships ConfigMaps, not the chart), offline, and check the YAML. No cluster or AWS needed.
+# (Stages 2-4 for Chapters 10-18; Chapter 15 ships ConfigMaps, not the chart), offline, and check the YAML. No cluster or AWS needed.
 #   bash chapter-10-kubernetes/scripts/validate-chart.sh
 # Uses kubeconform for schema checks if it's installed (CI installs it).
 set -euo pipefail
@@ -49,15 +49,12 @@ c=$ROOT/chapter-14-deployment
 render fraud-live -f $c/stage-2-cloud-ready/values.yaml
 render fraud-live -f $c/stage-2-cloud-ready/values.yaml -f $c/stage-3-ship/aws/values.yaml
 render fraud-live -f $c/stage-2-cloud-ready/values.yaml -f $c/stage-3-ship/aws/values.yaml -f $c/stage-4-harden/values.yaml "${NP[@]}"
-c=$ROOT/chapter-16-llm/cloud
-render llm-api -f $c/phase2b-helm/values.yaml
-render llm-api -f $c/phase2b-helm/values.yaml -f $c/phase3-production/values.yaml "${NP[@]}"
-c=$ROOT/chapter-17-rag/cloud
-render rag-api -f $c/phase2b-helm/values.yaml
-render rag-api -f $c/phase2b-helm/values.yaml -f $c/phase3-production/values.yaml "${NP[@]}"
-c=$ROOT/chapter-18-prodllm/cloud
-render prod-llm -f $c/phase2b-helm/values.yaml
-render prod-llm -f $c/phase2b-helm/values.yaml -f $c/phase3-production/values.yaml "${NP[@]}"
+for pair in chapter-16-llm:llm-api chapter-17-rag:rag-api chapter-18-prodllm:prod-llm; do
+  c=$ROOT/${pair%%:*}; rel=${pair##*:}
+  render "$rel" -f "$c/stage-2-cloud-ready/values.yaml"
+  render "$rel" -f "$c/stage-2-cloud-ready/values.yaml" -f "$c/stage-3-ship/aws/values.yaml"
+  render "$rel" -f "$c/stage-2-cloud-ready/values.yaml" -f "$c/stage-3-ship/aws/values.yaml" -f "$c/stage-4-harden/values.yaml" "${NP[@]}"
+done
 
 # Cloud apps must join the shared platform ALB on their own port.
 c=$ROOT/chapter-10-kubernetes
@@ -93,5 +90,16 @@ if echo "$out" | grep -q '^  replicas: 0' && echo "$out" | grep -q 'podTargetLab
 else
   echo "[ERROR] fraud-live: expected replicas 0 and serviceMonitor.podTargetLabels"; fail=1
 fi
+
+# Chapters 16-17 are private: no Ingress in any stage.
+for pair in chapter-16-llm:llm-api chapter-17-rag:rag-api; do
+  c=$ROOT/${pair%%:*}; rel=${pair##*:}
+  if helm template "$rel" "$CHART" "${IMG[@]}" -f "$c/stage-2-cloud-ready/values.yaml" -f "$c/stage-3-ship/aws/values.yaml" \
+       -f "$c/stage-4-harden/values.yaml" "${NP[@]}" | grep -q 'kind: Ingress'; then
+    echo "[ERROR] $rel must not have a public entrance"; fail=1
+  else
+    echo "[OK] $rel has no public entrance"
+  fi
+done
 
 [ $fail -eq 0 ] && echo "All chart renders are valid." || { echo "Some renders failed."; exit 1; }

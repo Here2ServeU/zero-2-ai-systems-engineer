@@ -15,8 +15,7 @@
 > |---|---|---|
 > | EKS control plane | $0.10/hour (~$73/month) | One per environment |
 > | 2 × t3.medium nodes (dev, Spot) | ~$0.03/hour | prod uses 3 × t3.large On-Demand |
-> | Platform ALB (shared by Grafana + every Phase 3 app) | ~$0.025/hour | One per environment, while the platform exists |
-> | Phase 2A NLB | ~$0.025/hour | Only while a chapter's Phase 2A is running |
+> | Platform ALB (shared by Grafana + every chapter's app) | ~$0.025/hour | One per environment, while the platform exists |
 > | NAT gateway (qa/prod only) | ~$0.045/hour | dev has none |
 >
 > A 3-hour dev session costs about **$0.50–$1**. A forgotten prod platform costs **$250+/month**.
@@ -38,22 +37,15 @@ build and run it:
   blanks; a **values** file fills in the blanks. One command installs, upgrades, or rolls back
   an app.
 
-**Chapters 10–12** use the four stages (build it locally → make it cloud-ready → ship it →
-harden it) with the same `make` commands in every chapter; this platform is for **Stages 3 and 4**
-(`make build ship test`, then `make harden`). **Chapters 13–18** still use three phases while they
-move to the four stages; this platform is for their Phases 2 and 3:
-
-| Phase | What you do | Tested how |
-|---|---|---|
-| **1 — Build it on your laptop** | Learn the idea, then pack it into a container. No AWS. | curl on your laptop |
-| **2A — Promote it: plain YAML** | `kubectl apply` plain YAML, same as your laptop. Image comes from ECR. | port-forward + curl (like local), then a public load balancer |
-| **2B — Promote it: Helm** | `helm upgrade --install` the shared chart with the chapter's `cloud/phase2b-helm/values.yaml`. | port-forward + curl + `helm test` |
-| **3 — Run it like a Fortune 500 company** | Same release, plus `cloud/phase3-production/values.yaml`: autoscaling, disruption budget, zone spreading, network policy, hardened security, a port on the platform ALB, monitoring/alerts, managed secrets. | platform ALB + `helm test` + checking each safety net |
+**Every chapter from 10 to 18** uses the four stages (build it locally → make it cloud-ready →
+ship it → harden it) with the same kind of `make` commands; this platform is for **Stages 3 and 4**
+(`make build ship test`, then `make harden`). Each stage's README section starts with **Do it by
+hand first**: the real `docker`, `helm`, `kubectl` and `terraform` commands behind each target.
 
 ## What's where
 
 Chapter 10 is **self-contained**: everything the platform needs is in this folder. Chapters
-11–18 only add their own `cloud/` files and reuse what's here.
+11–18 add their own `stage-*/` folders and reuse the chart, `scripts/lib.sh` and the platform.
 
 ```text
 chapter-10-kubernetes/
@@ -73,21 +65,15 @@ chapter-10-kubernetes/
 │   ├── platform-up.sh / platform-down.sh   # build / destroy the whole platform
 │   ├── urls.sh / status.sh                 # every ALB address / what's running
 │   ├── check-tools.sh / put-llm-secret.sh / validate-chart.sh
-│   ├── lib.sh                              # shared helpers every chapter's cloud/*.sh sources
+│   ├── lib.sh                              # shared helpers every chapter's stage-3-ship/aws/cloud.sh sources
 │   └── local-up.sh / local-test.sh / local-down.sh   # Chapter 10, Stage 1 (kind/Docker Desktop/minikube)
-└── stage-3-ship/aws/cloud.sh   # Chapter 10's Stage 3-4 deploy script (Chapters 11, 12 have their own)
+└── stage-3-ship/aws/cloud.sh   # Chapter 10's Stage 3-4 deploy script (every chapter has its own)
 
-chapter-11-monitoring/, chapter-12-aiops/    # four stages: Makefile + stage-*/ + docs/
-
-chapter-NN-*/cloud/   (Chapters 13-18, until they move to four stages)
-├── README.md                      # Phase 2 guide
-├── PRODUCTION.md                  # Phase 3 guide
-├── phase2a-yaml/*.yaml            # Phase 2A: plain Kubernetes YAML
-├── phase2b-helm/values.yaml       # Phase 2B: Helm values
-├── phase3-production/values.yaml  # Phase 3: production values (+ values-prod.yaml for ENV=prod)
-├── deploy.sh                      # build | 2a | 2b | 3
-├── test.sh                        # 2a | 2b | 3
-└── down.sh
+chapter-NN-*/   (Chapters 11-18)
+├── Makefile, README.md            # the chapter's four stages and its make targets
+├── app/                           # the chapter's code and tests (when it has an app)
+├── stage-1-local/ stage-2-cloud-ready/ stage-3-ship/{aws,azure,gcp}/ stage-4-harden/
+└── docs/                          # build-along sheet, ADRs, runbook, cost
 ```
 
 ### dev vs qa vs prod (same code, different settings files)
@@ -150,7 +136,7 @@ cd ../eks-addons
 
 ## Step 3 — Do the chapters
 
-| Chapter | Phase 2 / Phase 3 guides | Image | What Phase 3 adds |
+| Chapter | Stage 3 / Stage 4 guides | Image | What Stage 4 adds |
 |---|---|---|---|
 | 10 Kubernetes | [Stage 3](README.md#stage-3--ship-it) · [Stage 4](README.md#stage-4--harden-it) | fraud-api (Chapter 09's app) | HPA, PDB, zone spread, NetworkPolicy, ALB, signed images only (Kyverno) |
 | 11 Monitoring | [Stage 3](../chapter-11-monitoring/README.md#stage-3--ship-it) · [Stage 4](../chapter-11-monitoring/README.md#stage-4--harden-it) | metrics-api | ServiceMonitor, SLO burn-rate alerts, dashboard as code, alert drill |
@@ -158,31 +144,21 @@ cd ../eks-addons
 | 13 Retraining | [Stage 3](../chapter-13-retraining/README.md#stage-3--ship-it) · [Stage 4](../chapter-13-retraining/README.md#stage-4--harden-it) | retrain, mlflow | MLflow (no public entrance) with model files in S3 via Pod Identity, weekly retrain; Stage 4: registry on RDS, human approval |
 | 14 Safe releases | [Stage 3](../chapter-14-deployment/README.md#stage-3--ship-it) · [Stage 4](../chapter-14-deployment/README.md#stage-4--harden-it) | metrics-api (Chapter 11's) | Argo Rollouts canary on :8014; Stage 4: Prometheus analysis, automatic abort |
 | 15 Dashboards | [Stage 3](../chapter-15-dashboards/README.md#stage-3--ship-it) · [Stage 4](../chapter-15-dashboards/README.md#stage-4--harden-it) | none (ConfigMaps) | Control room + cost dashboards as code; Stage 4: control-room alerts, OpenCost |
-| 16 LLM | [Phase 2](../chapter-16-llm/cloud/README.md) · [Phase 3](../chapter-16-llm/cloud/PRODUCTION.md) | llm-api | keys from AWS Secrets Manager (External Secrets) |
-| 17 RAG | [Phase 2](../chapter-17-rag/cloud/README.md) · [Phase 3](../chapter-17-rag/cloud/PRODUCTION.md) | rag-api | index built per pod by an init container, model baked into the image |
-| 18 Production LLM | [Phase 2](../chapter-18-prodllm/cloud/README.md) · [Phase 3](../chapter-18-prodllm/cloud/PRODUCTION.md) | prod-llm | everything above: ALB, HPA, PDB, secrets, metrics, cost/error alerts |
+| 16 LLM gateway | [Stage 3](../chapter-16-llm/README.md#stage-3--ship-it) · [Stage 4](../chapter-16-llm/README.md#stage-4--harden-it) | llm-api | no public entrance; provider key from Secrets Manager; HA, NetworkPolicy, error/latency/spend alerts |
+| 17 RAG | [Stage 3](../chapter-17-rag/README.md#stage-3--ship-it) · [Stage 4](../chapter-17-rag/README.md#stage-4--harden-it) | rag-api | index inside the image, no key, no public entrance; HA, gateway-error and refusal alerts |
+| 18 Capstone | [Stage 3](../chapter-18-prodllm/README.md#stage-3--ship-it) · [Stage 4](../chapter-18-prodllm/README.md#stage-4--harden-it) | prod-llm | the public front door on :8018: keys, budgets, guardrails; Stage 4: Valkey (ElastiCache), Argo canary, SLO alerts, dashboard |
 
-Each Phase 3 app gets its own port on the platform ALB (Step 4): Chapter **NN** answers at
-`http://<platform-alb>:80NN` (10 → `:8010`, 14 → `:8014`, 18 → `:8018`).
+Apps with a public entrance get their own port on the platform ALB (Step 4), your IP only:
+Chapter **NN** answers at `http://<platform-alb>:80NN` (10 → `:8010`, 11 → `:8011`, 14 → `:8014`,
+18 → `:8018`). Chapters 12, 13, 15, 16 and 17 have no public entrance on purpose.
 
-Chapters 10–15 (four stages):
+Every chapter:
 
 ```bash
-cd chapter-10-kubernetes          # or chapter-11 ... chapter-15 (each README lists its own targets)
+cd chapter-10-kubernetes          # or any chapter up to 18 (make help lists its targets)
 make build ship test              # Stage 3
 make harden                       # Stage 4 (see each README for its checks and drills)
 make down                         # remove this chapter's app (keeps the cluster)
-```
-
-Chapters 16–18 (three phases, until they move over):
-
-```bash
-cd chapter-16-llm/cloud
-bash deploy.sh build    # build the image, push to ECR
-bash deploy.sh 2a && bash test.sh 2a    # Phase 2A: plain YAML
-bash deploy.sh 2b && bash test.sh 2b    # Phase 2B: Helm
-bash deploy.sh 3  && bash test.sh 3     # Phase 3: production
-bash down.sh            # remove this chapter's app (keeps the cluster)
 ```
 
 Use another environment by prefixing `ENV=qa` or `ENV=prod`, e.g. `make ship ENV=prod`.
@@ -199,7 +175,7 @@ Every service gets its own **port** on it, so you never need `port-forward` to l
 | `http://<alb>:3000` | Grafana (user `admin`) | `alb_allowed_cidrs` |
 | `http://<alb>:9090` | Prometheus | **your IP only** (no login, so `platform-up.sh` locks it to you) |
 | `http://<alb>:9093` | Alertmanager | your IP only |
-| `http://<alb>:8010` … `:8018` | Chapter 10 … 18's app (Chapters 10–12: `make ship`; 13–18: `deploy.sh 3`) | Chapters 10–12: your IP only; 13–18: anyone (set `ingress.allowedCidrs` to limit) |
+| `http://<alb>:8010`, `:8011`, `:8014`, `:8018` | Chapters 10, 11, 14 and 18's apps (`make ship` in each) | your IP only (`ingress.allowedCidrs`, set by `make ship`) |
 
 **In the browser:** open the landing page and click.
 
@@ -210,7 +186,7 @@ bash chapter-10-kubernetes/scripts/urls.sh                       # every address
 ALB=$(terraform -chdir=chapter-10-kubernetes/terraform/eks-addons output -raw platform_alb_hostname)
 curl -i http://$ALB/                                # landing page (HTTP 200)
 curl -s http://$ALB:3000/api/health                 # Grafana
-curl -s http://$ALB:8010/health                     # Chapter 10, after its Phase 3
+curl -s http://$ALB:8010/health                     # Chapter 10, after its make ship
 terraform -chdir=chapter-10-kubernetes/terraform/eks-addons output -raw grafana_admin_password
 kubectl get nodes                                   # the cluster's own API (not through the ALB)
 bash chapter-10-kubernetes/scripts/status.sh                     # nodes, releases, apps, load balancers
@@ -218,7 +194,7 @@ bash chapter-10-kubernetes/scripts/status.sh                     # nodes, releas
 
 **How it works.** Every Ingress with the annotation `alb.ingress.kubernetes.io/group.name: zero2ai`
 is merged by the AWS Load Balancer Controller into the **same** ALB. The Helm chart does this by
-default (`ingress.groupName: zero2ai`), and each chapter's `cloud/phase3-production/values.yaml` picks its port with
+default (`ingress.groupName: zero2ai`), and each chapter's `stage-3-ship/aws/values.yaml` picks its port with
 `ingress.port: 80NN`. One ALB instead of one per chapter: cheaper, and one address to remember.
 
 **Settings** (in `eks-addons/environments/<env>.tfvars`):
@@ -248,11 +224,11 @@ waits until AWS confirms it's gone), then the cluster and network. The tiny stat
 
 - **`Cluster zero2ai-eks-dev not found`** → Run `platform-up.sh dev` first, or set the same `ENV`
   you built.
-- **`No image recorded for 'fraud-api'`** → Run `bash deploy.sh build` in that chapter first.
+- **`No image recorded for 'fraud-api'`** → Run `make build` in that chapter first.
 - **`docker push` says `denied` / `no basic auth credentials`** → Your ECR login expired (12
-  hours). `deploy.sh build` logs in again; just rerun it.
+  hours). `make build` logs in again; just rerun it.
 - **Pods `ImagePullBackOff` with `exec format error` in logs** → The image was built for ARM.
-  Use `deploy.sh build`; it always builds `linux/amd64`.
+  Use `make build`; it always builds `linux/amd64`.
 - **Browser says "can't reach" right after `platform-up.sh`** → A new ALB needs 1–3 minutes
   before its DNS name works. Wait and reload; `nslookup <alb-hostname>` should return addresses.
 - **Prometheus on `:9090` times out but Grafana works** → Your public IP changed since

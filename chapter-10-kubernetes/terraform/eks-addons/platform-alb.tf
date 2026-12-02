@@ -7,7 +7,7 @@
 #   http://<alb>:3000    Grafana                         (anyone, password-protected)
 #   http://<alb>:9090    Prometheus                      (alb_admin_cidrs only)
 #   http://<alb>:9093    Alertmanager                    (alb_admin_cidrs only)
-#   http://<alb>:80NN    Chapter NN's Phase 3 app        (joins in deploy.sh 3)
+#   http://<alb>:80NN    Chapter NN's app                (joins when that chapter runs make ship)
 #
 # How: every Ingress with the annotation group.name = var.alb_group_name is
 # merged by the AWS Load Balancer Controller into the SAME ALB. Each service
@@ -46,7 +46,7 @@ locals {
   # address you opened, so the page doesn't need to know its own DNS name.
   landing_html = join("", [
     "<!doctype html><meta charset=utf-8><title>${var.project_name}-${var.environment}</title>",
-    "<body style='font:16px sans-serif;margin:2em'><h2>${var.project_name} ${var.environment} platform</h2><p>Chapter apps answer once you run their <code>deploy.sh 3</code>.<ul id=l></ul>",
+    "<body style='font:16px sans-serif;margin:2em'><h2>${var.project_name} ${var.environment} platform</h2><p>Chapter apps answer once you run <code>make ship</code> in their folder.<ul id=l></ul>",
     "<script>var L=${jsonencode(local.landing_links)},h=location.hostname,o='';",
     "for(var k in L)o+='<li><a href=\"http://'+h+':'+L[k][0]+L[k][1]+'\">'+k+'</a> :'+L[k][0];",
     "document.getElementById('l').innerHTML=o</script>",

@@ -11,9 +11,10 @@
 Pricing Calculator for your region; prices change.
 
 **Where the money goes in production:** Multi-AZ (`prod.tfvars`) roughly doubles the database
-price. The retrain job itself is cheap because it runs for minutes a week; it can't be on Spot
-nodes here because the Chapter 10 platform has one node group (`node_capacity_type`), but it's
-interruptible, so a Spot node group with a taint and a matching toleration is a safe saving.
+price. The retrain job itself is cheap because it runs for minutes a week, and in dev it
+already runs on Spot: the platform's dev nodes are Spot (cheap, can be taken back). In prod
+they're On-Demand; because the job is interruptible and retried next week, a separate Spot node group
+with a taint and a matching toleration is a safe saving there.
 
 **Make it cost $0:** `make down` and `make down-db` here, then `make platform-down` in Chapter 10.
 The database is the one thing that keeps billing if you only tear down the cluster.

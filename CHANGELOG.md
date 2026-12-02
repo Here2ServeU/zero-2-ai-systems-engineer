@@ -5,6 +5,30 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 
 ## [Unreleased]
 
+### Changed (Batch 4: Chapters 16-18 on the four-stage path)
+- **Chapter 16 (LLM gateway):** one tested Flask gateway over plain httpx with adapters for three
+  providers plus a fake one (no key, no cost), retries with backoff and jitter, timeouts, token and
+  cost counters, and no prompts in logs. Stage 3 reads the provider keys from Secrets Manager through
+  External Secrets; Stage 4 adds unit-tested alerts for errors, latency, spend and missing keys.
+- **Chapter 17 (RAG):** a small, explainable retriever (chunking, a hashing embedder, cosine search)
+  over a practice bank's policy pages, built into the image, answering only from its sources and
+  refusing below a score. An eval set (hit@3, refusals) gates every change; it calls Chapter 16's
+  gateway, never a provider directly.
+- **Chapter 18 (Production assistant):** a front door with hashed API keys, per-user rate limits
+  and token budgets, PII redaction, prompt-injection blocking and a cache, kept in Valkey and failing
+  closed. Stage 4: ElastiCache Valkey (Terraform + mock tests), an Argo canary judged by SLO numbers,
+  burn-rate alerts, a dashboard, a load test and a readiness review.
+- "Do it by hand first" now covers Chapters 16-18 too.
+- `validate-chart.sh` renders the Chapter 16-18 values; `PLATFORM.md` and the platform Terraform
+  speak of stages and list Chapter 18's port.
+- New CI workflow `ch16-18-ci.yml`; Dependabot watches the new folders.
+
+### Fixed (Batch 4)
+- Chapter 13 cost notes: the retrain job already runs on Spot nodes in dev.
+
+### Removed (Batch 4)
+- The old `cloud/` folders and single-file apps of Chapters 16-18.
+
 ### Changed (Batch 3: Chapters 13-15 on the four-stage path)
 - **Chapter 13 (Drift & retraining):** a tested pipeline: PSI drift check against the
   champion's own training data, a challenger trained on recent labelled transactions, promotion
@@ -24,7 +48,7 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
   (per 1,000 fraud checks); Stage 4 adds OpenCost and unit-tested alerts for the control room itself.
 - **"Do it by hand first" in every four-stage chapter (07-15)**: each stage's BUILD IT shows the
   real commands its `make` targets run, then "Next time, `make <target>` does this for you".
-  `make help` points to it. (Chapters 16-18 get it when they move to four stages.)
+  `make help` points to it.
 - **Shared chart 1.2.0** (backward-compatible): `serviceMonitor.podTargetLabels`.
 - New CI workflow `ch13-15-ci.yml`.
 

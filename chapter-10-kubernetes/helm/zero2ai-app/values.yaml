@@ -84,7 +84,7 @@ cronJob:
 # ---------------------------------------------------------------------------
 service:
   enabled: true
-  type: ClusterIP           # Phase 2B: ClusterIP + port-forward, like your laptop
+  type: ClusterIP           # Stage 2: ClusterIP + port-forward, like your laptop
   port: 80
   annotations: {}
   # Send traffic to pods with THESE labels instead of this release's own
@@ -92,7 +92,7 @@ service:
   selectorOverride: {}
 
 # ---------------------------------------------------------------------------
-# Public entrance (Ingress -> AWS Application Load Balancer). Phase 3.
+# Public entrance (Ingress -> AWS Application Load Balancer). Stage 3.
 # ---------------------------------------------------------------------------
 ingress:
   enabled: false
@@ -121,7 +121,7 @@ ingress:
     canaryWeight: 10        # percent sent to canary
 
 # ---------------------------------------------------------------------------
-# Production safety nets. Phase 3 turns these on.
+# Production safety nets. Stage 4 turns these on.
 # ---------------------------------------------------------------------------
 autoscaling:
   enabled: false
@@ -193,7 +193,7 @@ grafanaDashboard:
 
 # ---------------------------------------------------------------------------
 # Secrets from AWS Secrets Manager (needs external-secrets from eks-addons).
-# Phase 3 of Chapters 16-18.
+# Stage 3 of Chapters 13, 16 and 18.
 # ---------------------------------------------------------------------------
 externalSecret:
   enabled: false

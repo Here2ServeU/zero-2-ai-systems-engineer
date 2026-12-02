@@ -189,7 +189,7 @@ resource "aws_eks_addon" "before_nodes" {
   resolve_conflicts_on_update = "OVERWRITE"
 
   # Turn on Kubernetes NetworkPolicy enforcement in the VPC CNI, so the
-  # chart's NetworkPolicy (Phase 3) is actually enforced.
+  # chart's NetworkPolicy (Stage 4) is actually enforced.
   configuration_values = each.value == "vpc-cni" ? jsonencode({ enableNetworkPolicy = "true" }) : null
 }
 

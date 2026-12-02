@@ -1,0 +1,158 @@
+# Chapters 16-18 (four stages): each chapter's own `make check`, then the Stage 1
+# laptop story end to end in Docker with the free practice provider (the same
+# commands a learner types), then building and scanning the three images.
+name: ch16-18 CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "chapter-10-kubernetes/helm/**"
+      - "chapter-16-llm/**"
+      - "chapter-17-rag/**"
+      - "chapter-18-prodllm/**"
+      - ".github/workflows/ch16-18-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch16-18-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: make check (${{ matrix.chapter }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter: [chapter-16-llm, chapter-17-rag, chapter-18-prodllm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install promtool and kubeconform (pinned versions, checksums verified)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          curl -fsSL -o prom.tgz https://github.com/prometheus/prometheus/releases/download/v3.1.0/prometheus-3.1.0.linux-amd64.tar.gz
+          echo "9a9d1e115d1745826b13aec3f1409780b9fcf1d4206746cb4faee46ca5add70c  prom.tgz" | sha256sum -c -
+          tar xzf prom.tgz --strip-components=1 -C "$HOME/bin" prometheus-3.1.0.linux-amd64/promtool
+          curl -fsSL -o kc.tgz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  kc.tgz" | sha256sum -c -
+          tar xzf kc.tgz -C "$HOME/bin" kubeconform
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: matrix.chapter == 'chapter-18-prodllm'
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.chapter == 'chapter-18-prodllm'
+        with:
+          python-version: "3.12"
+      - name: checkov (Chapter 18's Terraform)
+        if: matrix.chapter == 'chapter-18-prodllm'
+        run: pip install checkov==3.2.334
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: ${{ matrix.chapter }}/app/requirements-dev.txt
+      - run: make -C ${{ matrix.chapter }} check
+
+  stage-1:
+    name: Stage 1 end to end (${{ matrix.chapter }})
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter: [chapter-16-llm, chapter-17-rag, chapter-18-prodllm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Ch 16: the gateway answers and counts tokens and cost"
+        if: matrix.chapter == 'chapter-16-llm'
+        working-directory: chapter-16-llm
+        run: |
+          set -euo pipefail
+          make local
+          make ask Q="What is KYC?" | tee ask.json; grep -q '"text"' ask.json
+          make metrics | tee m.txt
+          grep -q 'llm_requests_total{.*outcome="ok"' m.txt
+          grep -q '^llm_cost_usd_total' m.txt
+      - name: "Ch 17: answers with a source, refuses what isn't in the books"
+        if: matrix.chapter == 'chapter-17-rag'
+        working-directory: chapter-17-rag
+        run: |
+          set -euo pipefail
+          make local
+          make ask Q="Can we tell a customer we reported them?" | tee yes.json
+          grep -q '"refused": false' yes.json && grep -q 'aml-reporting' yes.json
+          make ask Q="Give me a recipe for pancakes." | tee no.json
+          grep -q '"refused": true' no.json
+      - name: "Ch 18: every guardrail, then Valkey down (fail closed), then a load test"
+        if: matrix.chapter == 'chapter-18-prodllm'
+        working-directory: chapter-18-prodllm
+        run: |
+          set -euo pipefail
+          make local
+          make demo | tee demo.txt
+          grep -Eq '^no API key +401' demo.txt
+          grep -q ' cached ' demo.txt
+          grep -q 'redacted=card' demo.txt
+          grep -Eq '^trying to override rules +422' demo.txt
+          grep -Eq '^bob \(small budget\) #3 +429' demo.txt
+          grep -Eq '^carol: .* +429' demo.txt
+          make chaos | tee chaos.txt; grep -q 'HTTP 503' chaos.txt
+          make load | tee load.txt; grep -q '^p50 ' load.txt
+      - if: failure()
+        working-directory: ${{ matrix.chapter }}
+        run: |
+          docker compose -f stage-1-local/docker-compose.yml ps -a
+          docker compose -f stage-1-local/docker-compose.yml logs --tail=80
+
+  images:
+    name: Build, scan (${{ matrix.name }})
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: llm-api
+            context: chapter-16-llm/app
+          - name: rag-api
+            context: chapter-17-rag/app
+          - name: prod-llm
+            context: chapter-18-prodllm/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          load: true
+          tags: zero2ai-${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      - name: Scan (grype, fail on fixable high or critical)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: zero2ai-${{ matrix.name }}:ci
+          severity-cutoff: high
+          only-fixed: true
+          fail-build: true
+          output-format: table
+      - name: Runs as user 10001
+        run: test "$(docker inspect --format '{{.Config.User}}' zero2ai-${{ matrix.name }}:ci)" = "10001"

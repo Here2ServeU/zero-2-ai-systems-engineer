@@ -128,24 +128,7 @@ last_image() {
   cat "$f"
 }
 
-# Phase 2A: plain YAML ---------------------------------------------------------
-# apply_manifests <dir> <image>: replaces __IMAGE__ in every *.yaml and applies.
-apply_manifests() {
-  local dir="$1" image="$2" f
-  say "Phase 2A: kubectl apply -f $dir (image $image)"
-  for f in "$dir"/*.yaml; do
-    sed -e "s#__IMAGE__#${image}#g" "$f" | kubectl apply -n "$NAMESPACE" -f -
-  done
-}
-
-delete_manifests() {
-  local dir="$1" f
-  for f in "$dir"/*.yaml; do
-    sed -e "s#__IMAGE__#unused#g" "$f" | kubectl delete -n "$NAMESPACE" --ignore-not-found -f - || true
-  done
-}
-
-# Phase 2B / 3: Helm -----------------------------------------------------------
+# Helm -------------------------------------------------------------------------
 # helm_deploy <release> <image> [extra helm args...]
 helm_deploy() {
   local release="$1" image="$2"; shift 2
@@ -247,43 +230,4 @@ my_public_cidr() {
   local ip
   ip=$(curl -fsS --max-time 10 https://checkip.amazonaws.com 2>/dev/null | tr -d '[:space:]') || true
   case "$ip" in *.*.*.*) echo "$ip/32" ;; *) echo "" ;; esac
-}
-
-# wait_for_lb_service <service-name>: same, for a Service of type LoadBalancer (Phase 2A).
-wait_for_lb_service() {
-  local name="$1" host="" path="${2:-/health}"
-  say "Waiting for the AWS load balancer for service/$name (first time: 2-4 minutes)"
-  for _ in $(seq 1 60); do
-    host=$(kubectl -n "$NAMESPACE" get svc "$name" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
-    [ -n "$host" ] && break
-    sleep 5
-  done
-  [ -n "$host" ] || die "No load balancer address yet. Check: kubectl -n $NAMESPACE describe svc $name"
-  for _ in $(seq 1 72); do
-    curl -fsS --max-time 5 "http://$host$path" >/dev/null 2>&1 && { echo "$host"; return 0; }
-    sleep 5
-  done
-  die "Load balancer $host is not answering on $path yet. DNS can take a few more minutes; retry the test script."
-}
-
-# LLM keys (Chapters 16-18, Phases 1-2): a Kubernetes Secret built from the
-# keys in YOUR shell's environment. Never written to a file or to git.
-create_llm_secret_from_env() {
-  local args=() k
-  for k in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY; do
-    [ -n "${!k:-}" ] && args+=("--from-literal=$k=${!k}")
-  done
-  [ ${#args[@]} -gt 0 ] || die "Set at least one key first, e.g.  export ANTHROPIC_API_KEY=sk-ant-...  (see Chapter 16)"
-  kubectl -n "$NAMESPACE" create secret generic llm-api-keys "${args[@]}" \
-    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-  ok "Secret llm-api-keys is ready (keys: $(for a in "${args[@]}"; do a=${a#--from-literal=}; printf '%s ' "${a%%=*}"; done))"
-}
-
-usage_phase() {
-  echo "Usage: $0 <build|2a|2b|3>   (ENV=${ENV}, region ${AWS_REGION})"
-  echo "  build  build the image and push it to ECR"
-  echo "  2a     Phase 2A: plain Kubernetes YAML, same as your laptop"
-  echo "  2b     Phase 2B: Helm chart + values, tested with port-forward and helm test"
-  echo "  3      Phase 3:  production settings (load balancer, autoscaling, alerts, hardening)"
-  exit 1
 }

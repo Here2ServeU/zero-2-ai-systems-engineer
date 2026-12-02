@@ -31,7 +31,7 @@ variable "enable_monitoring" {
 variable "enable_external_secrets" {
   type        = bool
   default     = true
-  description = "Install External Secrets Operator (Chapters 16-18, Phase 3)."
+  description = "Install External Secrets Operator (Chapters 13, 16 and 18)."
 }
 
 variable "enable_cluster_autoscaler" {
@@ -84,7 +84,7 @@ variable "alb_admin_cidrs" {
 }
 
 # Listener port each chapter's cloud app gets on the shared ALB. Must match
-# ingress.port in that chapter's Stage 3 values (Chapters 16-18: cloud/phase3-production). Only used to draw the
+# ingress.port in that chapter's stage-3-ship/aws/values.yaml. Only used to draw the
 # landing page; the apps open their own ports when they are deployed.
 variable "app_ports" {
   type = map(number)
@@ -92,8 +92,6 @@ variable "app_ports" {
     "Ch10 fraud-api"   = 8010
     "Ch11 metrics-api" = 8011
     "Ch14 fraud-live"  = 8014
-    "Ch16 llm-api"     = 8016
-    "Ch17 rag-api"     = 8017
     "Ch18 prod-llm"    = 8018
   }
 }

@@ -183,7 +183,7 @@ here. No definition assumes you already know another hard word.
 - **ADR (Architecture Decision Record)** — A short note: the choice, the options, and why.
 - **Runbook** — Step-by-step instructions for when an alarm fires.
 
-## The platform chapters (Chapters 10–15, four stages)
+## The platform chapters (Chapters 10–18, four stages)
 
 - **kind** — "Kubernetes in Docker": a free practice cluster on your laptop.
 - **Probes (startup / readiness / liveness)** — "finished starting?", "ready for visitors?",
@@ -225,6 +225,33 @@ here. No definition assumes you already know another hard word.
 - **Grafana sidecar** — A helper container that loads every ConfigMap with a given label as a dashboard.
 - **Unit cost** — What one unit of business work costs (e.g. 1,000 fraud checks).
 - **OpenCost** — Open-source tool that prices each pod from the real node prices.
+- **LLM gateway** — One small service every app calls for AI answers. It holds the keys, retries,
+  counts tokens and cost, and can switch providers without the apps changing.
+- **Provider adapter** — The piece of the gateway that speaks one company's API (or the fake one).
+- **Token** — A word-piece. Models read and write tokens, and you pay per token in and out.
+- **Retry with backoff and jitter** — Try again after a wait that grows each time, plus a little
+  randomness so many clients don't retry at the same moment.
+- **RAG (retrieval-augmented generation)** — Find the right passages first, then ask the model to
+  answer only from them, with sources.
+- **Chunk** — A small piece of a document, sized so the search can find exactly the right part.
+- **Embedding** — A list of numbers that stands for a piece of text; similar meaning, nearby numbers.
+- **Cosine similarity** — A score from 0 to 1 for how close two embeddings point.
+- **hit@3** — Share of test questions whose right document is in the top 3 results.
+- **Refusal** — The assistant saying "I don't know from my sources" when nothing scored high enough,
+  instead of guessing.
+- **Eval gate** — A test set of questions that must score above a bar before a change ships.
+- **Front door** — The one public entrance to the assistant: checks the key, the limits and the
+  text before anything reaches a model.
+- **API key hash** — Storing only a fingerprint (SHA-256) of each key, so a leaked list can't be used.
+- **Rate limit / token budget** — Most requests per minute / most tokens per day, per user.
+- **PII redaction** — Masking personal data (card numbers, emails, phone numbers) before it is sent
+  or logged.
+- **Prompt injection** — Text that tries to make the model ignore its rules ("ignore previous
+  instructions…"). The front door blocks the common forms.
+- **Fail closed** — When a safety check can't run (say, its store is down), refuse instead of
+  letting traffic through unchecked.
+- **Valkey** — An open-source, Redis-compatible in-memory store; here it keeps counters and the cache.
+- **Readiness review** — A checklist signed before go-live: SLOs, alerts, runbook, cost, security.
 
 ## The cloud track (Chapters 10–18)
 

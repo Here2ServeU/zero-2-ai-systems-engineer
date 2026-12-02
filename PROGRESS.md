@@ -2,7 +2,7 @@
 
 Tick each box when its checkpoint turns green. Your map lights up one block at a time.
 
-**Blocks built: 0 of 12**  (Chapters 07–15 are on the four-stage path)
+**Blocks built: 0 of 12**  (every chapter, 07–18, is on the four-stage path)
 
 | Ch | Block | Stage 1 local | Stage 2 cloud-ready | Stage 3 shipped | Stage 4 hardened |
 |---|---|---|---|---|---|

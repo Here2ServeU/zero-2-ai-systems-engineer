@@ -117,9 +117,9 @@ variable "ecr_repositories" {
     "retrain",       # Chapter 13 (drift check + retraining job)
     "mlflow",        # Chapter 13 (MLflow tracking server)
     "monitored-api", # old Chapter 15 app; kept so an existing platform keeps its images
-    "llm-api",       # Chapter 16
-    "rag-api",       # Chapter 17
-    "prod-llm",      # Chapter 18
+    "llm-api",       # Chapter 16 (LLM gateway; also Chapters 17-18)
+    "rag-api",       # Chapter 17 (library; also Chapter 18)
+    "prod-llm",      # Chapter 18 (the public front door)
   ]
 }
 

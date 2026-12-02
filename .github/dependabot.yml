@@ -90,3 +90,37 @@ updates:
     directory: /chapter-13-retraining/stage-4-harden/terraform
     schedule:
       interval: monthly
+
+  # Chapters 16-18
+  - package-ecosystem: pip
+    directories:
+      - /chapter-16-llm/app
+      - /chapter-17-rag/app
+      - /chapter-18-prodllm/app
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-ch16-18:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories:
+      - /chapter-16-llm/app
+      - /chapter-17-rag/app
+      - /chapter-18-prodllm/app
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directories:
+      - /chapter-16-llm/stage-1-local
+      - /chapter-17-rag/stage-1-local
+      - /chapter-18-prodllm/stage-1-local
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: terraform
+    directory: /chapter-18-prodllm/stage-4-harden/terraform
+    schedule:
+      interval: monthly
