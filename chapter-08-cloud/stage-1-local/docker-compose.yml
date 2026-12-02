@@ -1,0 +1,38 @@
+# Stage 1: the neighborhood and the front door, on your laptop.
+#
+#   front-door (nginx, port 8080)  -->  fraud-api x3  (three tellers)
+#
+# Start:  docker compose up -d --build        (or: make local)
+# Stop:   docker compose down                 (or: make local-down)
+#
+# The two networks are the laptop version of public and private subnets:
+#   street:  the front door is reachable from your laptop
+#   vault:   the tellers are reachable ONLY from the front door
+name: zero2ai-ch08
+
+services:
+  fraud-api:
+    build: ../../chapter-06-docker
+    image: zero2ai-fraud-api:ch08-local
+    deploy:
+      replicas: 3
+    environment:
+      APP_VERSION: ch08-local
+    networks: [vault]
+    restart: unless-stopped
+    # No "ports:" on purpose. Nobody outside can reach a teller directly.
+
+  front-door:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [fraud-api]
+    networks: [street, vault]
+    restart: unless-stopped
+
+networks:
+  street: {}
+  vault:
+    internal: true # no route to the internet, like a private subnet without NAT

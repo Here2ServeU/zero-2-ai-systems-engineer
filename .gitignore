@@ -9,3 +9,20 @@
 # Python caches
 __pycache__/
 *.pyc
+
+# Secrets and generated files (Chapters 07+)
+.env
+.env.*
+!.env.example
+*.pem
+*.tfplan
+tfplan
+backend.hcl
+crash.log
+.terraform.tfstate.lock.info
+sbom*.json
+*_override.tf
+chapter-09-cicd/.venv/
+.coverage
+.pytest_cache/
+.ruff_cache/

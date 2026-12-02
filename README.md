@@ -44,10 +44,31 @@ in plain English.
 
 ### Part 2 — Make it run anywhere
 6. [Chapter 06 — Pack your program into a box (Docker)](chapter-06-docker)
-7. [Chapter 07 — Set up AWS and build your first cloud server (Terraform)](chapter-07-terraform)
-8. [Chapter 08 — Build bigger in the cloud](chapter-08-cloud)
-9. [Chapter 09 — A robot helper that checks your work (CI/CD)](chapter-09-cicd)
+7. [Chapter 07 — The Blueprint Office: build servers from files (Terraform)](chapter-07-terraform)
+8. [Chapter 08 — The Neighborhood and the Front Door (VPC + load balancer)](chapter-08-cloud)
+9. [Chapter 09 — The Robot Inspector: check every change, sign every release (CI/CD)](chapter-09-cicd)
 10. [Chapter 10 — Run many copies safely (Kubernetes)](chapter-10-kubernetes) — builds the **cloud platform** every later chapter runs on
+
+### From Chapter 07 on: one bank, four stages
+
+Everything from Chapter 07 on is one block of a single system, **the Fraud-Check Bank**. The
+[course map](COURSE_MAP.md) shows every block, and [PROGRESS.md](PROGRESS.md) tracks yours. Each
+chapter takes you through the same four stages:
+
+| Stage | Question | Where | Cost |
+|---|---|---|---|
+| **1. Build it locally** | Does it work for me? | Your laptop | Free |
+| **2. Make it cloud-ready** | Could it run anywhere, safely? | Your laptop | Free |
+| **3. Ship it** | Does it run in a real cloud? | **AWS** (main), Azure or Google Cloud (alternatives) | Costs money while it runs |
+| **4. Harden it** | Would a company trust it: reliable, secure, cost-efficient, highly available? | Same cloud | Costs money while it runs |
+
+Every chapter has the same layout (`stage-1-local/` … `stage-4-harden/`, `docs/`), the same
+`make` commands (`make local`, `make check`, `make ship CLOUD=aws`, `make harden`, `make down`), and
+ends with `make down` so nothing keeps charging you. See the
+[chapter template](docs/CHAPTER_TEMPLATE.md).
+
+> **Chapters 07–09** are on the four-stage path now. **Chapters 10–18** still use the three-phase
+> layout described below and are moving to the four stages next.
 
 From here on, **every chapter builds a platform that companies hire for**, and each one plugs into
 the platform you built in the chapter before:
@@ -64,7 +85,7 @@ the platform you built in the chapter before:
 | [17 — Give the robot your own notes to read (RAG)](chapter-17-rag) | Enterprise knowledge (RAG) platform | AI Engineer, ML Engineer |
 | [18 — Run the smart robot for real (Production LLM)](chapter-18-prodllm) | Production GenAI (LLMOps) platform — the capstone | LLMOps Engineer, AI Platform Engineer |
 
-### How every chapter from 10 on works: three phases
+### How Chapters 10–18 work today: three phases
 
 Big companies never put a brand-new idea straight into production. They try it small, move it
 somewhere real, then harden it. You'll do exactly the same, in every chapter:

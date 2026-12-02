@@ -1,0 +1,13 @@
+# Stage 4: who must review changes to which files.
+# Copy to .github/CODEOWNERS and replace YOUR_GITHUB_USERNAME (or use a team: @your-org/platform).
+# With branch protection's "Require review from Code Owners", a change to these paths
+# can't merge until one of the listed owners approves it.
+
+# Everything, by default
+*                               @YOUR_GITHUB_USERNAME
+
+# The pipelines themselves: a change here changes what the robot is allowed to do
+/.github/                       @YOUR_GITHUB_USERNAME
+
+# Cloud permissions: who the robot can become in AWS
+/chapter-09-cicd/stage-3-ship/  @YOUR_GITHUB_USERNAME

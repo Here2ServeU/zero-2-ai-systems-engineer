@@ -1,229 +1,481 @@
-# Chapter 09 — A robot helper that checks your work (CI/CD)
+# Chapter 09 — The Robot Inspector: check every change, sign every release (CI/CD)
 
-> Matches **Chapter 09** in the book. The runnable scripts for this chapter are in this folder.
+> Matches **Chapter 09** in the book. Block **3 of 12** on the [course map](../COURSE_MAP.md).
+> Milestone tag: `v0.9.0`. Builds on [Chapter 07](../chapter-07-terraform) (state bucket) and
+> [Chapter 08](../chapter-08-cloud) (the servers that will run your released image).
 
-**Labels:** Needs the internet · Easier with a helper the first time
+| Stage | Label |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Needs the internet** (a free GitHub account; no card) |
+| 3. Ship it | **Needs an account that may cost money** (cents per month*) · Easier with a helper the first time |
+| 4. Harden it | **Needs the internet** (changes your GitHub repository settings) |
 
 ---
+
+## The finished thing
+
+You open a pull request. Five robot jobs check it. You merge. Two minutes later a **signed**,
+**scanned** image is in your registry, and you can prove where it came from:
+
+```text
+$ make verify IMAGE=123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-1a2b3c4d5e6f
+>>> 1/3 Signature: signed by the release workflow on main?        PASS
+>>> 2/3 SBOM attestation: list of contents signed by the same workflow?  PASS
+>>> 3/3 Provenance: built from this repository by GitHub Actions?  PASS
+Verified: 123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-1a2b3c4d5e6f
+```
+
+`123456789012` stands for your own AWS account number.
+
+```text
+THE FRAUD-CHECK BANK                     blocks built: 3 of 12
+  [07 Blueprint office] ................. built
+  [08 Neighborhood + front door] ........ built
+  [09 Robot inspector]  <-- you are here (lit)
+  [10 Apartment building] ............... next
+```
 
 ## The big idea (in plain words)
 
-Every time you change your code, *something* could break — even a tiny typo. Checking by hand,
-every single time, is tiring and easy to forget. So we hire a **tireless robot helper**.
+Every change to the bank must pass the **inspector** before it moves in. A human inspector gets
+tired and skips steps. A **robot inspector** checks every change, the same way, every time:
 
-Here's the deal: every time you save your code up to **GitHub** (you learned this is a website
-that stores your project online), the robot helper wakes up, grabs a fresh clean computer,
-rebuilds your project from scratch, and re-runs your checks. If anything is broken, it tells you
-right away. If everything's fine, it gives a quiet green check mark.
+1. **Is it written correctly?** (lint, format)
+2. **Does it still work?** (tests)
+3. **Is anything inside known to be dangerous?** (dependency audit, image scan)
+4. **Did someone leave a key lying around?** (secret scan)
+5. **Does the finished box actually open?** (build the image, run it, call `/health`)
 
-That pattern — *automatically re-checking your work every time you change it* — is called
-**CI/CD**. On GitHub, the robot helper is called **GitHub Actions**. You tell the robot what to
-do by writing its to-do list in a file called a **workflow**.
+When everything passes, the robot **ships** the change: it packs the image, labels it with the
+exact commit, puts it in the registry (**ECR**), signs it, and writes down how it was built.
 
-> **Easier with a helper the first time.** Connecting your project to GitHub and
-> reading the robot's report has a few fiddly first-time steps. A friend who's done it before
-> makes it smooth. Good news: a **free** GitHub account is all you need — **no credit card**.
+That's **CI/CD**: Continuous Integration (check every change) and Continuous Delivery (ship what
+passes).
+
+```text
+ you ──push──▶ GitHub ──▶ ch09 CI: lint · test · audit · secrets · IaC · build · scan · smoke
+                              │ green + merged to main
+                              ▼
+                 ch09 Release: OIDC ──▶ AWS (1-hour credentials, one role)
+                              │        push sha-<commit> to ECR (immutable)
+                              │        scan · SBOM · cosign sign · provenance
+                              ▼
+                 Chapter 08 servers pull THAT image (image_uri)
+```
 
 ## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
 
-- **GitHub** — A website that stores your project online.
-- **Push** — Send your saved snapshots up to GitHub.
-- **CI/CD** — A robot helper that automatically checks (and ships) your code every time you
-  change it.
-- **GitHub Actions** — GitHub's built-in robot helper for CI/CD.
-- **Workflow** — The robot's to-do list, written in a file.
-- **Job** — One big chore on the list.
-- **Step** — One small task inside a chore.
-- **Trigger** — The rule that says what *wakes the robot up*.
-
-## What you will build
-
-You'll set up a workflow file so that **every time you push code, the robot automatically**:
-rebuilds your project on a clean machine, makes the practice data, and re-trains the model to
-make sure nothing broke. Then you'll change one line, push it, and watch the robot run.
+- **CI/CD**: Continuous Integration / Continuous Delivery.
+- **GitHub Actions**: GitHub's robot. **Workflow**: its instructions (a YAML file).
+  **Job**: a group of steps on one fresh machine. **Step**: one command or action.
+- **Pull request (PR)**: "please review and merge my change".
+- **Lint**: an automatic check for bugs and bad patterns. **Coverage**: how much code tests run.
+- **Container registry (ECR)**: a library of images. **Immutable tag**: a label that can never be
+  moved to different contents.
+- **OIDC**: a way for GitHub to prove "I am this repo's workflow" so a cloud hands over
+  short-lived credentials. No stored keys.
+- **SBOM**: a software bill of materials, the full ingredient list of the image.
+- **Signing / provenance**: a tamper-proof stamp saying who built the image, and a record of how.
+- **Branch protection**: rules that stop anyone merging to `main` without green checks.
 
 ---
 
-## How the robot's to-do list works (`ci.yml`)
+## Stage 1 — Build it locally
 
-GitHub looks for the robot's to-do list in a special spot: a folder named `.github/workflows/`.
-The file there is `ci.yml`. Here's the whole thing — we'll read it block by block:
+**Goal:** a cloud-ready version of the fraud API, and the robot's full checklist running on your
+laptop. If it's green here, it'll be green on GitHub.
 
-```yaml
-name: Zero2AI Pipeline
+### SEE IT
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Create venv and install deps
-        run: |
-          python -m venv venv
-          source venv/bin/activate
-          pip install pandas scikit-learn
-
-      - name: Generate training data
-        run: |
-          source venv/bin/activate
-          cd chapter-02-data/src
-          python generate_data.py
-
-      - name: Train and validate model
-        run: |
-          source venv/bin/activate
-          cd chapter-02-data/src
-          python train_model.py
+```text
+$ make check
+== 2/7 Lint: ruff check ...            All checks passed!
+== 4/7 Tests: pytest with coverage     18 passed    TOTAL ... 99%
+== 5/7 Dependencies: pip-audit         No known vulnerabilities found
+== 7/7 Container: build the image      built zero2ai-fraud-api:ch09-local
+Stage 1 checks: GREEN (the robot will run the same steps)
 ```
 
-### `name:` — what the robot's list is called
+### UNDERSTAND IT
 
-```yaml
-name: Zero2AI Pipeline
-```
+The Chapter 06 app worked, but it wasn't ready for a robot or a cloud. Here's what changed in
+`app/`, and why:
 
-Just a friendly label so you recognize this to-do list among others.
+| Chapter 06 | Chapter 09 (`app/`) | Why |
+|---|---|---|
+| Flask's development server | **gunicorn** (`gunicorn.conf.py`), port 8000 | Several workers; finishes in-flight requests when stopped |
+| Settings in the code | `fraud_api/config.py` reads **environment variables** | Same image everywhere; only the settings change |
+| Plain text logs | **One JSON object per request**, with a request ID | Log tools can search and count them (Chapter 11) |
+| No tests | **18 tests** in `app/tests/` | The robot needs something to run |
+| `pip install flask` (any version) | **Pinned** `requirements.txt` | Same build today and next month |
+| One-stage Dockerfile, root at build | **Two-stage** Dockerfile, fixed user `10001`, `HEALTHCHECK` | Smaller image, never root |
+| `/health` only | `/health` (alive) and `/ready` (model loaded) | Platforms treat "alive" and "ready" differently (Chapter 10) |
 
-### `on:` — what wakes the robot up (the trigger)
+### BUILD IT
 
-```yaml
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-```
-
-This is the **trigger**. It says the robot should start working when you **push** (save) new
-code to the `main` line of work, *or* when someone opens a **pull request** (a polite "may I add
-these changes?") aimed at `main`.
-
-### `jobs:` — the chores
-
-```yaml
-jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
-```
-
-There's one chore here, named `build-and-test`. `runs-on: ubuntu-latest` means it runs on a
-**fresh, clean computer** every time — like a brand-new clean desk with nothing left over from
-last time. That freshness is exactly what makes the check trustworthy.
-
-### `steps:` — the small tasks, in order
-
-Each step is one small task. In plain words:
-
-1. **Checkout code** — download a copy of your code onto the clean machine.
-2. **Set up Python 3.11** — install the Python language the project speaks.
-3. **Create venv and install deps** — make a `venv` (a clean private toolbox just for this
-   project) and install the helper tools `pandas` and `scikit-learn`.
-4. **Generate training data** — go into the Chapter 2 folder and run `generate_data.py` to make
-   the practice data.
-5. **Train and validate model** — run `train_model.py` to teach the model and confirm it still
-   works.
-
-If any step fails, the robot stops and shows a red X with the error. If all pass, you get a
-green check.
-
-## Let's try it (gently)
-
-You can actually do this — it's free. Take it one small step at a time, ideally with a helper
-nearby the first time.
-
-### Step 1 — Make sure your project is on GitHub
-
-If your project folder is already pushed to GitHub, great. If not, this is the fiddly part where
-a helper shines: you'll create a free account at **github.com**, make a new empty repository,
-and push your project up to it. (You installed **Git** back in Chapter 01.)
-
-### Step 2 — Add the robot's to-do list
-
-1. In your project, create a folder path exactly: `.github/workflows/`
-   (the leading dot matters — it's how GitHub finds it).
-2. Inside it, create a file named `ci.yml`.
-3. Paste in the workflow shown above and **save**.
-
-> YAML files care about spaces. Each indent is **two spaces**, never a tab. If lines don't
-> line up, the robot can't read its list. This is the most common first-time snag.
-
-### Step 3 — Push it up
-
-In your terminal, type these one at a time:
+**1. Run the app:**
 
 ```bash
-git add .github/
-git commit -m "Add CI pipeline"
-git push
+cd chapter-09-cicd
+make tools
+make local
+docker logs zero2ai-ch09 --tail 3
 ```
 
-- `git add .github/` — gather the new folder for saving.
-- `git commit -m "..."` — take a snapshot with a short note.
-- `git push` — send the snapshot up to GitHub. **This wakes the robot.**
+**You should see** two `PASS` lines, then log lines like
+`{"ts": "...", "level": "INFO", "msg": "request", "req_id": "...", "path": "/predict", "status": 200, "ms": 4.2}`.
 
-### Step 4 — Watch the robot work
+**2. Read one test** in `app/tests/test_api.py`, for example `test_bad_values_are_explained`.
+Each row in `@pytest.mark.parametrize` is one bad input and the message the API must give back.
 
-1. Open your repository on GitHub in a web browser.
-2. Click the **Actions** tab at the top.
-3. You'll see your run, "Zero2AI Pipeline," start ticking through its steps.
-4. Wait for it to finish: a green check [OK] means everything passed; a red X [ERROR] means a step
-   failed — click it to read which one and why.
+**3. Run the robot's checklist yourself:**
 
-You just hired a tireless helper that re-checks your project every single time you save it.
+```bash
+make check
+```
+
+The first run creates a private Python toolbox in `.venv` (a few minutes*). Optional extras that
+`make check` uses if you install them: `gitleaks`, `actionlint`, `grype` (all via `brew install`).
+
+**4. (Optional) Stop mistakes before they're even committed.** From the repo's top folder:
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+Now every `git commit` runs the secret scan, ruff, and terraform fmt first
+(`.pre-commit-config.yaml`).
+
+**You do:** break a rule and watch it get caught. In `app/fraud_api/api.py`, change
+`if not 0 <= data["hour"] <= 23:` to `if not 0 <= data["hour"] <= 24:`. Run `make check`. Which
+test fails? Put it back.
+
+### CHECK IT
+
+**Green result:** `18 passed` and `Stage 1 checks: GREEN`. Then `make local-down`.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `python3: command not found` or Python older than 3.12 | Install Python 3.12+ (Chapter 01), then delete `chapter-09-cicd/.venv` and rerun. |
+| `ModuleNotFoundError: No module named 'fraud_api'` | Run `pytest` from inside `app/` (or use `make check`, which does). |
+
+### REMEMBER IT
+
+*Why does `make check` on your laptop run the same steps as the robot?*
 
 ---
 
-## Try it yourself (mini challenges)
+## Stage 2 — Make it cloud-ready
 
-- **Change one line and watch.** Edit a comment or a `print(...)` line in a Chapter 2 file,
-  then push. Watch a brand-new run appear in the Actions tab.
-- **Read the trigger.** In `ci.yml`, find the part that decides *what wakes the robot up*.
-  What two things start it? Which branch does it watch?
-- **Find a tool.** Which step installs `pandas` and `scikit-learn`? What command does the
-  installing?
-- **Break it on purpose (safely).** Introduce a tiny typo in a Chapter 2 script, push, and
-  watch the robot turn red and tell you. Then fix it and watch it go green again. Seeing the
-  robot *catch* a mistake is the whole point.
+**Goal:** the robot inspector running on GitHub for every pull request.
 
-## If something breaks
+### SEE IT
 
-- **No run appears in the Actions tab** → The file may be in the wrong place. It must be at
-  exactly `.github/workflows/ci.yml`. Check the leading dot and the spelling.
-- **`Invalid workflow file` / YAML error** → Almost always indentation. Use **two spaces** per
-  indent, never tabs. Compare your file line-by-line to the example.
-- **A step shows a red X** → That's the robot doing its job. Click the failed step to read the
-  error, fix the cause in your code, then push again.
-- **`git push` is rejected** → Your local copy is behind GitHub. Run `git pull` first, then
-  push again. (A good moment to ask your helper.)
-- **Actions tab is empty or disabled** → On some repositories Actions must be turned on once in
-  the repository's **Settings → Actions**.
+A pull request page with five green checks:
+
+```text
+✓ ch09 CI (robot inspector) / Lint, test, audit (Python)
+✓ ch09 CI (robot inspector) / Terraform fmt, validate, test, lint, scan (Ch 07-09)
+✓ ch09 CI (robot inspector) / Secret scan (gitleaks)
+✓ ch09 CI (robot inspector) / Lint workflow files (actionlint)
+✓ ch09 CI (robot inspector) / Build, scan, SBOM, smoke-test the image
+```
+
+### UNDERSTAND IT
+
+GitHub only reads workflows from `.github/workflows/` at the top of the repo. This chapter's
+start with `ch09-`. The map of all of them is in
+[stage-2-cloud-ready/README.md](stage-2-cloud-ready/README.md).
+
+Open `.github/workflows/ch09-ci.yml` and find:
+
+| Line | Meaning |
+|---|---|
+| `on: pull_request:` | Wake up for every pull request |
+| `permissions: contents: read` | The robot may read the code, nothing more |
+| `concurrency: ... cancel-in-progress: true` | A newer push cancels the older run |
+| `uses: actions/checkout@11bd7190... # v4.2.2` | A pinned action: exact code, can't be swapped ([ADR 0003](docs/adr/0003-pin-actions-by-commit-sha.md)) |
+| `needs: python` | Build the image only after the tests pass |
+| `sha256sum -c -` | Downloaded tools are checked against a known fingerprint |
+
+Notice the `iac` job: the robot also checks **Chapters 07 and 08**' Terraform on every PR.
+
+### BUILD IT
+
+**1. Your own copy.** If you haven't already: on GitHub, **Fork** this repository, then clone your
+fork (Appendix A, [GitHub workflow](../APPENDIX_A_github_workflow.md)).
+
+**2. Turn Actions on.** In your fork: **Actions** tab → **I understand my workflows, go ahead and
+enable them**.
+
+**3. Open a pull request** (we do it together):
+
+```bash
+git switch -c try-the-robot
+echo "" >> chapter-09-cicd/app/README-robot.txt
+git add chapter-09-cicd/app/README-robot.txt
+git commit -m "chore: wake the robot"
+git push -u origin try-the-robot
+gh pr create --fill          # or use the "Compare & pull request" button on GitHub
+```
+
+Open the PR's **Checks** tab and watch the jobs. Click **Build, scan, SBOM, smoke-test the image**
+→ **Summary**: there's an `sbom-<commit>` artifact you can download.
+
+**You do:** make the robot say no. On the same branch, change `hour must be 0-23` to
+`hour must be 0-24` in `api.py` (only the message). Push. Which job fails, and which test? Fix it
+and push again.
+
+### CHECK IT
+
+**Green result:** all five `ch09 CI` checks green on your pull request.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| No checks appear on the PR | Actions is off in your fork (step 2), or the workflow files aren't on the PR's base branch yet. |
+| `grype` fails with a CVE in the base image | A newer `python:3.12-slim` usually fixes it. Rebuild; Dependabot (Stage 4) proposes it automatically. |
+
+### REMEMBER IT
+
+*Name the five things the robot checks before it lets a change in.*
+
+---
+
+## Stage 3 — Ship it
+
+**Goal:** when `main` changes, the robot pushes a scanned image to a cloud registry, using
+**short-lived credentials and no stored keys**.
+
+### UNDERSTAND IT
+
+```text
+GitHub job ── "I am repo you/zero-2-ai..., environment aws-release" (signed OIDC token) ──▶ AWS STS
+AWS STS checks the role's trust policy: right issuer? right audience? right repo + environment?
+        └──▶ 1-hour credentials for zero2ai-ch09-gha-release (may push to ONE repository)
+```
+
+`stage-3-ship/aws/main.tf` creates:
+
+| Resource | Who can use it | What it can do |
+|---|---|---|
+| GitHub OIDC provider | — | Lets AWS read GitHub's tokens |
+| `zero2ai-ch09-gha-release` | your repo, `aws-release` environment | Push to `zero2ai/fraud-api` only |
+| `zero2ai-ch09-gha-plan` | your repo's PRs and `main` | Read-only, plus Chapter 08 state lock |
+| `zero2ai-ch09-gha-apply` | your repo, `aws-dev` environment | Chapter 08 resources; IAM only on `zero2ai-ch08-*` |
+| ECR `zero2ai/fraud-api` | — | Immutable tags, scan on push, keeps the newest 20 images |
+
+Read [ADR 0002](docs/adr/0002-oidc-no-stored-cloud-keys.md) for the trade-offs.
+
+### BUILD IT (AWS, the main path)
+
+You need Chapter 07's AWS setup (`export AWS_PROFILE=zero2ai-tf`) and state bucket.
+
+**1. Check the Terraform first (free):**
+
+```bash
+make tf-check
+```
+
+**You should see** `6 passed`: the tests that guard the trust policies.
+
+**2. Create the roles and registry:**
+
+```bash
+make ship
+```
+
+It prints `Only this repository will be trusted: <you>/<repo>`. Check that's **your fork**, then
+read the plan and type `yes`. At the end it prints the GitHub variables:
+
+```text
+AWS_APPLY_ROLE_ARN=arn:aws:iam::123456789012:role/zero2ai-ch09-gha-apply
+AWS_PLAN_ROLE_ARN=arn:aws:iam::123456789012:role/zero2ai-ch09-gha-plan
+AWS_REGION=us-east-1
+AWS_RELEASE_ROLE_ARN=arn:aws:iam::123456789012:role/zero2ai-ch09-gha-release
+ECR_REPOSITORY=zero2ai/fraud-api
+TF_STATE_BUCKET=zero2ai-tfstate-123456789012-us-east-1
+```
+
+**3. Give them to GitHub.** These are **variables**, not secrets (none of them unlocks anything
+by itself). Use the `gh variable set` line `make ship` printed, or **Settings → Secrets and variables
+→ Actions → Variables → New repository variable**, once per line.
+
+**4. Release:**
+
+```bash
+make release
+```
+
+**You should see** the run finish, and in **ECR → zero2ai/fraud-api** an image tagged
+`sha-<first 12 characters of the commit>`. The run's **Summary** shows the image and digest.
+
+**5. Run your released image on Chapter 08's servers** (we do it together). Copy the image from
+the run summary into `chapter-08-cloud/stage-3-ship/aws/dev.tfvars`:
+
+```hcl
+image_uri = "123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-1a2b3c4d5e6f"
+```
+
+```bash
+cd ../chapter-08-cloud && make ship CLOUD=aws
+```
+
+The plan shows a new launch template version, read-only ECR access for the servers, and an
+instance refresh. Servers now boot in about a minute* instead of building for several. `make down`
+there when you're done.
+
+**You do: see the robot plan infrastructure.** Change `desired_capacity` in Chapter 08's
+`dev.tfvars` on a branch and open a pull request. The **ch09 Infra** workflow posts the Terraform
+plan to the run summary. (Set `CH08_ALLOWED_HTTP_CIDRS` first; `make variables` shows the command.)
+
+### BUILD IT (Azure or Google Cloud alternative)
+
+The workflows are already in `.github/workflows/` and stay off until their variables exist:
+
+- **Azure Container Registry:** [stage-3-ship/azure/README.md](stage-3-ship/azure/README.md)
+- **Google Artifact Registry:** [stage-3-ship/gcp/README.md](stage-3-ship/gcp/README.md)
+
+| Idea | AWS (main) | Azure | Google Cloud |
+|---|---|---|---|
+| Trust GitHub's token | IAM OIDC provider + trust policy | Entra ID app + federated credential | Workload Identity Pool + provider |
+| Narrow the trust | `sub` = repo + environment | `subject` = repo + environment | `attribute-condition` on repository + environment |
+| Registry | ECR (immutable tags, scan on push) | ACR (Basic; enable Defender for scans) | Artifact Registry (enable vulnerability scanning) |
+| Push permission | Policy on one repository ARN | `AcrPush` on one registry | `artifactregistry.writer` on one repository |
+| Login action | `aws-actions/configure-aws-credentials` | `azure/login` | `google-github-actions/auth` |
+
+### CHECK IT
+
+**Green result:** a `sha-...` image in your registry, pushed by the robot, with no keys stored in
+GitHub.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| Release job is **skipped** | `AWS_RELEASE_ROLE_ARN` isn't set as a repository **variable**. |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | Repo name doesn't match what `make ship` trusted (case matters), or the job isn't using the `aws-release` environment. See the [runbook](docs/runbook.md). |
+
+### REMEMBER IT
+
+*Why can a pull request from someone else's fork never push an image to your registry?*
+
+---
+
+## Stage 4 — Harden it
+
+**Goal:** nobody (including you on a bad day) can skip the inspector, and every image can prove
+where it came from.
+
+### UNDERSTAND IT
+
+| Quality | What changes | Where |
+|---|---|---|
+| **Secure: the gate** | `main` only changes through PRs with all five checks green; no force-push; linear history | `stage-4-harden/protect-main.sh` |
+| **Secure: deployments** | Release environments run only from `main`; every infrastructure apply needs your approval | same script; `environment:` in workflows |
+| **Secure: supply chain** | Images signed (cosign keyless), SBOM attested, build provenance recorded; actions pinned by SHA; downloaded tools checksum-verified | `ch09-release-aws.yml`, [ADR 0004](docs/adr/0004-sign-images-and-record-provenance.md) |
+| **Secure: code** | CodeQL scans Python and the workflows themselves, weekly and on every PR | `ch09-codeql.yml` |
+| **Reliable** | Dependabot keeps dependencies, base image, actions and providers current, through the same CI | `.github/dependabot.yml` |
+| **Reliable** | Immutable tags: `sha-<commit>` always means the same bytes, so rollback is "deploy the previous tag" | ECR settings |
+| **Cost-efficient** | `cancel-in-progress`, `timeout-minutes` on every job, build cache, ECR lifecycle policy | workflows, `stage-3-ship/aws` |
+| **Ownership** | Code owners must review changes to pipelines and cloud permissions | `stage-4-harden/CODEOWNERS.example` |
+
+### BUILD IT
+
+**1. Protect `main`** (this changes your repository settings, and asks before it does):
+
+```bash
+gh auth login                 # once
+make harden                   # solo: 0 required reviews. Teams: REVIEWS=1 make harden
+```
+
+Check **Settings → Branches** (a rule for `main`) and **Settings → Environments** (`aws-release`,
+`aws-dev` with you as reviewer).
+
+**2. Code owners** (optional, best with a team): copy `stage-4-harden/CODEOWNERS.example` to
+`.github/CODEOWNERS`, replace `YOUR_GITHUB_USERNAME`, and open a PR.
+
+**3. Verify an image before you trust it:**
+
+```bash
+brew install cosign            # once (Windows/WSL: see docs.sigstore.dev)
+aws ecr get-login-password | docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com
+make verify IMAGE=123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-1a2b3c4d5e6f
+```
+
+**You should see** three `PASS` lines and `Verified:`.
+
+**You do: try to skip the inspector.** On your laptop, on `main`:
+
+```bash
+git commit --allow-empty -m "chore: try to skip the robot"
+git push origin main
+```
+
+**You should see** GitHub refuse: `protected branch hook declined`. Undo locally with
+`git reset --hard origin/main`.
+
+**Azure and Google Cloud:** signing and provenance work the same way on ACR and Artifact Registry
+(cosign signs any OCI registry). Turn on **Microsoft Defender for Containers** (Azure) or
+**Artifact Analysis** (Google Cloud) for continuous registry scanning.
+
+### CHECK IT
+
+**Green result:** the direct push to `main` is refused, and `make verify` prints `Verified:`.
+
+### Clean up
+
+```bash
+make down                     # deletes the roles, the OIDC provider, and the ECR repository
+```
+
+Then delete the `AWS_*`, `ECR_REPOSITORY`, and `TF_STATE_BUCKET` variables in GitHub. Branch
+protection costs nothing; keep it.
+
+If you're finished with Chapters 07–09: `cd ../chapter-07-terraform && make down-state`.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `gh: Resource not accessible by integration` or `404` from `make harden` | You're not an admin of the repo (you must own the fork), or `gh` is logged in as someone else: `gh auth status`. |
+| `cosign verify`: `no matching signatures` | The image wasn't built by `ch09-release-aws.yml` on `main` of the repo you passed. Check `GITHUB_REPOSITORY` and the tag. |
+
+### REMEMBER IT
+
+*An image tagged `sha-1a2b3c` is in your registry. Which three things does `make verify` prove about it?*
+
+---
+
+## Try it yourself
+
+1. **Add a test** for `/ready` returning `status: ready`, then a test for an `X-Request-Id` longer
+   than 100 characters. What should the API do? Change it and make both pass.
+2. **Fail fast.** Move the `secrets` job so `container` needs it too (`needs: [python, secrets]`).
+   What do you gain? What do you lose?
+3. **Read a plan in a PR.** Use the `ch09 Infra` workflow to plan a change to Chapter 08 and
+   explain each `+`, `~`, and `-` line to a friend.
 
 ## What you just learned
 
-- **CI/CD** means a robot helper that re-checks your work automatically every time you change it.
-- On GitHub, that helper is **GitHub Actions**, and you tell it what to do with a **workflow**
-  file at `.github/workflows/ci.yml`.
-- A workflow has a **trigger** (what wakes it), **jobs** (big chores), and **steps** (small
-  tasks in order).
-- Running on a **fresh, clean machine** every time is what makes the check trustworthy.
-- A free GitHub account is enough — no credit card needed.
-- A red X isn't failure on your part; it's the robot catching a problem early, which is exactly
-  what you wanted.
+- **CI**: lint, format, test, audit, secret-scan, IaC checks, build, image scan, SBOM, smoke test,
+  on every pull request, the same as on your laptop.
+- **CD**: push an **immutable**, **scanned** image to a registry when `main` changes.
+- **OIDC**: cloud access for the robot with no stored keys, scoped to one repo and one situation.
+- **Supply-chain security**: pinned actions, checksum-verified tools, **signed** images, **SBOM**
+  and **provenance** attestations.
+- **Branch protection** and **environments**: the gate nobody can skip.
+
+**Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) ·
+[cost](docs/cost.md) · [workflow map](stage-2-cloud-ready/README.md)
 
 ## Where to next
 
-[Chapter 10 — Run many copies safely (Kubernetes)](../chapter-10-kubernetes). You'll meet a
-playground manager that runs many copies of your app and restarts any that fall over.
+[Chapter 10 — Run many copies safely (Kubernetes)](../chapter-10-kubernetes): the apartment
+building where your signed image runs as many copies, restarts itself, and rolls out new versions
+without downtime.

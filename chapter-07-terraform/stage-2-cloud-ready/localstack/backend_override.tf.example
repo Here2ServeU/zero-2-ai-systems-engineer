@@ -1,0 +1,9 @@
+# Rehearsal only. `make rehearse` copies this file into stage-3-ship/aws as
+# backend_override.tf, so the AWS stack keeps its state on your laptop while
+# it talks to LocalStack (a fake AWS running in Docker). `make rehearse-down`
+# deletes the copy. Files ending in _override.tf are ignored by Git.
+terraform {
+  backend "local" {
+    path = "localstack.tfstate"
+  }
+}

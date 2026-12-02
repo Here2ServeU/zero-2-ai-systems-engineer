@@ -1,592 +1,632 @@
-# Chapter 07 — Set up AWS and build your first cloud server (Terraform)
+# Chapter 07 — The Blueprint Office: build servers from files (Terraform)
 
-> Matches **Chapter 07** in the book. The runnable file for this chapter, `main.tf`, is in this folder.
+> Matches **Chapter 07** in the book. Block **1 of 12** on the [course map](../COURSE_MAP.md).
+> Milestone tag: `v0.7.0`.
 
-**Labels:** Needs an account that may cost money · Needs the internet · Easier with a helper the first time
+| Stage | Label |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Runs free on your laptop** |
+| 3. Ship it | **Needs an account that may cost money** · Easier with a helper the first time |
+| 4. Harden it | **Needs an account that may cost money** |
 
 ---
+
+## The finished thing (what you'll have at the end)
+
+Your fraud API from Chapter 06, running on a real server in AWS. You didn't click anything to
+build it. You wrote a file, and one command built it:
+
+```text
+$ make ship CLOUD=aws
+...
+Apply complete! Resources: 7 added, 0 changed, 0 destroyed.
+
+Outputs:
+api_url       = "http://54.xx.xx.xx"
+shell_command = "aws ssm start-session --target i-0abc... --region us-east-1"
+
+PASS: /health answered
+PASS: /predict answered: {"confidence":0.95,"label":"LEGIT",...}
+```
+
+`54.xx.xx.xx` stands for your own server's address. Then one more command deletes all of it, so
+nothing keeps charging you.
+
+```text
+THE FRAUD-CHECK BANK                     blocks built: 1 of 12
+  [07 Blueprint office]  <-- you are here (lit)
+  [08 Neighborhood + front door] ........ next
+  [09 Robot inspector] .................. later
+```
 
 ## The big idea (in plain words)
 
-So far, every program you wrote ran on your own laptop. Real companies usually run their
-programs on computers they **rent** from a big provider over the internet. This is called
-**the cloud**. The biggest cloud provider is **Amazon Web Services (AWS)**.
+Before anyone builds a bank, an architect draws a **blueprint**. Builders follow it exactly. If
+the bank burns down, the same blueprint builds the same bank again.
 
-You can rent a computer from AWS by clicking buttons on its website. But professionals
-usually do it a different way. They write down what they want in a text file, for example
-"one small computer, in this region, with this name", and a tool reads that file and
-creates everything for them. That tool is **Terraform**. Describing your setup in files
-like this is called **infrastructure as code**.
+**Terraform** is a blueprint tool for computers. You write down what you want ("one small
+Linux server, in Virginia, that runs my fraud API"), and Terraform builds it. Writing your setup
+down in files like this is called **Infrastructure as Code**.
 
-Why bother with a file instead of clicking?
+Why a file instead of clicking buttons on a website?
 
-- **It repeats exactly.** Run the same file tomorrow and you get the same result.
-- **It shows exactly what exists.** Anyone can read the file and see what was built.
-- **It cleans up.** One command deletes everything the file created, so nothing gets forgotten
-  and keeps charging you.
+- **It repeats exactly.** Same file tomorrow, same result.
+- **It shows what exists.** Anyone can read the file.
+- **It cleans up.** One command deletes everything the file built.
 
-In this chapter you will do the whole thing yourself, today:
+You will learn it in four stages, the same four stages every chapter from now on uses:
 
-1. Create an AWS account.
-2. Protect it with a second login step.
-3. Set a **budget** so AWS emails you before you spend money.
-4. Create a safer everyday user for your tools.
-5. Install the AWS command-line tool and Terraform.
-6. Build a real server in the cloud, check it, and then delete it.
+| Stage | Question | Where | Cost |
+|---|---|---|---|
+| 1. Build it locally | Can Terraform build my app at all? | Docker on your laptop | Free |
+| 2. Make it cloud-ready | Is my blueprint safe, tested, reusable? | Your laptop | Free |
+| 3. Ship it | Does it build a real server? | **AWS** (Azure or Google Cloud as alternatives) | Cents per hour* |
+| 4. Harden it | Would a company trust it? | AWS | Cents per hour* |
 
-Plan for about **60–90 minutes**. You can stop after any part and come back later.
+Numbers marked `*` are estimates written down when this chapter was built. See
+[docs/cost.md](docs/cost.md).
 
 ## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
 
-- **Cloud**: Using computers you rent over the internet instead of computers you own.
-- **AWS (Amazon Web Services)**: Amazon's cloud. You pay only for what you use.
-- **AWS Console**: The AWS website where you manage your account by clicking.
-- **Root user**: The first login you create. It has full control of the account, including
-  billing. Use it only for account settings.
-- **IAM user**: An extra login you create inside your account with only the permissions you give
-  it. IAM stands for *Identity and Access Management*.
-- **MFA (multi-factor authentication)**: A second login step. After your password, you also enter
-  a 6-digit code from an app on your phone.
-- **Access key**: A pair of secret codes that lets tools on your laptop (like Terraform) act as
-  your IAM user. Treat it like a password.
-- **Budget**: A spending limit you set in AWS. When your costs get close to it, AWS emails you.
-- **Region**: A group of AWS data centers in one part of the world, for example `us-east-1`
-  (Northern Virginia, USA).
-- **EC2 instance**: One rented computer (a server) in AWS.
-- **Free Tier**: A set of AWS services and credits that new accounts can use for free, within limits.
-- **Terraform**: A tool that reads a text file describing cloud resources and creates, changes,
-  or deletes them for you.
-- **Infrastructure as code**: Describing your servers and settings in files instead of setting
-  them up by hand.
+- **Infrastructure as Code (IaC)**: describing servers and settings in files instead of clicking.
+- **Terraform**: the tool that reads those files and builds what they describe. **OpenTofu** is its
+  open-source twin and works with the same files.
+- **Provider**: a plugin that lets Terraform talk to one platform (Docker, AWS, Azure, Google Cloud).
+- **Resource**: one thing Terraform builds (a container, a server, a firewall).
+- **Variable**: a setting you can change without editing the blueprint.
+- **Module**: a reusable blueprint, like a standard floor plan you use in many buildings.
+- **State**: Terraform's notebook of what it has built, so it knows what to change or delete.
+- **Plan / Apply / Destroy**: preview the changes / make them / delete everything.
+- **EC2 instance**: one rented server in AWS.
+- **IAM role**: a badge a server wears that says what it is allowed to do.
+- **SSM Session Manager**: a way to open a shell on an AWS server without SSH or keys.
+
+## Money and safety: read this before Stage 3
+
+Stages 1 and 2 cost nothing. Stages 3 and 4 use a real cloud account.
+
+- If you follow this guide and finish with `make down`, it should cost **cents**, covered by new
+  account credits.
+- A server you forget keeps charging, about $11 a month* for Stage 3. **Always finish with
+  `make down`.**
+- Budgets **email** you. They don't stop spending. Only `make down` does.
+- Never paste passwords, MFA codes, or keys into chat, screenshots, or GitHub. This chapter never
+  creates an access key at all.
 
 ---
 
-## Money and safety: read this before you start
+## Stage 1 — Build it locally
 
-AWS is a real paid service. If you follow this guide exactly, it should cost **$0**. Here's
-why, and how to keep it that way:
+**Goal:** Terraform builds and runs your fraud API on your laptop. Free. No cloud account.
 
-- **AWS asks for a credit or debit card** when you sign up. You may see a small temporary charge
-  (about $1) that is returned. It is only a check that the card works.
-- **You must be 18 or older to own an AWS account.** If you are younger, a parent or guardian
-  must create the account and enter the card details. They should sit with you for
-  **Parts 1–3**. After that you can do most of the work while they check in.
-- **New accounts get free credits.** AWS gives new accounts credits to spend on eligible
-  services. The small server in this chapter (`t3.micro`) is eligible. Running it for an hour
-  costs about one cent, which the credits cover.
-- **You will set a budget alert (Part 3) before you build anything.** A budget sends you an
-  email. **It does not stop spending by itself.** You still have to delete what you build.
-- **Always run `terraform destroy` when you finish.** A server you forget about keeps running,
-  and keeps costing money, until you delete it.
-- **Never share your password, MFA codes, or access keys.** Never paste them into chat
-  messages, screenshots, or GitHub. Anyone who has your access keys can spend money on your
-  account.
-
-> The AWS website changes its look from time to time. If a button in this guide has moved,
-> look for the **same words** nearby, or type the service name (like "Budgets" or "IAM") into
-> the search bar at the top of the AWS Console.
-
-## What you need before you start
-
-- [ ] A computer with Chapter 01 set up (you can open a terminal)
-- [ ] An **email address** you can check right now
-- [ ] A **mobile phone** that can receive a text message or call
-- [ ] A **credit or debit card** (owned by the adult who is responsible for the account)
-- [ ] An **authenticator app** on the phone. Free options: **Google Authenticator**,
-      **Microsoft Authenticator**, or **Authy**. Install one now from your phone's app store.
-- [ ] A way to **save a password safely**, like a password manager or a written note kept at home.
-      Don't use a sticky note on your screen.
-
----
-
-## Part 1: Create your AWS account
-
-1. Open your web browser and go to **https://aws.amazon.com**.
-2. Click **Create an AWS account** (or **Sign up**) in the top-right corner.
-3. Fill in the first page:
-   - **Root user email address**: the email you'll use for this account.
-   - **AWS account name**: anything you like, for example `zero2ai-learning`.
-   - Click **Verify email address**.
-4. Check your email inbox for a message from AWS with a **verification code**. Type the code into
-   the page and click **Verify**.
-5. Create a **root user password**. Make it long (at least 12 characters) and don't use it
-   anywhere else. Save it somewhere safe now. Click **Continue**.
-6. **Choose a plan**, if AWS asks:
-   - Pick the **Free plan**. On the Free plan, AWS doesn't charge your card. You use your free
-     credits, and some expensive services are blocked. You can upgrade later if you ever need to.
-7. **Contact information**:
-   - For "How do you plan to use AWS?", choose **Personal**.
-   - Enter the account owner's full name, phone number, and address.
-   - Tick the box to accept the AWS Customer Agreement, then click **Continue**.
-8. **Billing information**: enter the card details and billing address. Click **Verify and
-   continue**. Your bank may show a pop-up asking you to approve. Approve it.
-9. **Confirm your identity**: choose **Text message (SMS)** or **Voice call**, enter the phone
-   number, and complete the security check. Type the code you receive and click **Continue**.
-10. **Select a support plan**: choose **Basic support – Free**. Click **Complete sign up**.
-
-**What you should see:** a page saying your account is being set up. You'll get an email when
-it is ready. This usually takes a few minutes, but it can take up to 24 hours.
-
-11. When the account is ready, go to **https://console.aws.amazon.com**, choose
-    **Root user**, and sign in with your email and password.
-
-**What you should see:** the **Console Home** page, with a search bar at the top and your
-account name in the top-right corner.
-
----
-
-## Part 2: Protect the root user with MFA
-
-The root user controls everything, including billing. If someone learned the password, they
-could run up a large bill. MFA means a password alone is not enough to sign in.
-
-1. In the top-right corner, click your **account name**, then click **Security credentials**.
-2. Find the section **Multi-factor authentication (MFA)** and click **Assign MFA device**.
-3. **Device name**: type something like `my-phone`. Select **Authenticator app**. Click **Next**.
-4. Click **Show QR code**. Open your authenticator app on your phone, tap **Add** (or **+**),
-   and scan the QR code.
-5. The app now shows a 6-digit code that changes every 30 seconds.
-   - Type the current code into **MFA code 1**.
-   - **Wait for the code to change**, then type the new code into **MFA code 2**.
-6. Click **Add MFA**.
-
-**What you should see:** your device listed under Multi-factor authentication. From now on,
-signing in as root asks for your password **and** a code from your phone.
-
-> Don't delete the authenticator app or the account entry in it. You need it to sign in.
-
----
-
-## Part 3: Set a budget so you never get a surprise bill
-
-A budget tells AWS: "Email me if my spending gets close to this amount." You will create two:
-
-- A **zero-spend budget**, which emails you the moment you spend even 1 cent beyond the free allowance.
-- A **monthly cost budget of $5**, as a second safety net.
-
-### 3a. Create the zero-spend budget
-
-1. In the search bar at the top of the Console, type **Budgets** and click **Budgets**
-   (it's part of *Billing and Cost Management*).
-2. Click **Create budget**.
-3. Under **Budget setup**, choose **Use a template (simplified)**.
-4. Under **Templates**, choose **Zero spend budget**.
-5. **Budget name**: leave the default, or type `zero-spend-alert`.
-6. **Email recipients**: type your email address (and the parent or guardian's email, separated
-   by a comma, if you like).
-7. Click **Create budget**.
-
-### 3b. Create the $5 monthly budget
-
-1. Click **Create budget** again.
-2. Choose **Use a template (simplified)**, then choose **Monthly cost budget**.
-3. **Budget name**: `monthly-5-dollars`.
-4. **Enter your budgeted amount**: `5.00`.
-5. **Email recipients**: your email address.
-6. Click **Create budget**.
-
-**What you should see:** both budgets listed on the Budgets page. AWS will email you when
-actual or forecast costs pass the limits.
-
-### 3c. Turn on Free Tier usage alerts
-
-1. In the search bar, type **Billing** and open **Billing and Cost Management**.
-2. In the left menu, click **Billing preferences**.
-3. Find **Alert preferences**, click **Edit**, and tick **Receive AWS Free Tier alerts**.
-   Confirm your email address and click **Update**.
-
-> **Remember:** budgets and alerts **warn** you. They don't delete anything or stop charges.
-> If you ever get an alert email, sign in and delete whatever is running. Part 8 shows how to check.
-
----
-
-## Part 4: Create an everyday user for your tools (IAM)
-
-You should not use the root user for daily work, and you should **never** create access keys
-for it. Instead, you'll create an IAM user that can only manage EC2 servers. Even if its keys
-leaked, it could not change your billing, your password, or your MFA.
-
-### 4a. Create the user
-
-1. In the search bar, type **IAM** and open it.
-2. In the left menu, click **Users**, then click **Create user**.
-3. **User name**: `terraform-student`. Leave **Provide user access to the AWS Management
-   Console** **unticked** (this user is only for tools, not for signing in on the website).
-   Click **Next**.
-4. On **Set permissions**, choose **Attach policies directly**.
-5. In the search box under **Permissions policies**, type `AmazonEC2FullAccess` and tick the box
-   next to it. This lets the user create and delete EC2 servers, and nothing else.
-6. Click **Next**, then **Create user**.
-
-### 4b. Create an access key for the user
-
-1. In the Users list, click **terraform-student**.
-2. Open the **Security credentials** tab.
-3. Scroll to **Access keys** and click **Create access key**.
-4. Choose **Command Line Interface (CLI)**. Tick the confirmation box at the bottom and click
-   **Next**.
-5. **Description tag** (optional): `my-laptop`. Click **Create access key**.
-6. You now see two values:
-   - **Access key ID**: looks like `AKIAIOSFODNN7EXAMPLE`
-   - **Secret access key**: a longer string that AWS shows **only once**
-7. Click **Download .csv file** and keep it somewhere private on your computer (not inside this
-   project folder). Then click **Done**.
-
-> **The secret access key works like a password.** Never put it in a code file, never commit
-> it to GitHub, never share it in a screenshot. If you think it has leaked, return to this page,
-> click **Actions → Deactivate**, then **Delete**, and create a new one.
-
----
-
-## Part 5: Install the AWS command-line tool and connect it
-
-The **AWS CLI** lets your terminal talk to your AWS account. Terraform uses the keys you save
-with it.
-
-### 5a. Install
-
-**On a Mac:**
-
-1. Download the installer: **https://awscli.amazonaws.com/AWSCLIV2.pkg**
-2. Open the downloaded file and click through the installer (Continue → Install).
-
-**On Windows:**
-
-1. Download the installer: **https://awscli.amazonaws.com/AWSCLIV2.msi**
-2. Open the downloaded file and click through the installer (Next → Install → Finish).
-3. **Close your terminal and open a new one** so it finds the new tool.
-
-**Check it worked:**
-
-```bash
-aws --version
-```
-
-**What you should see:** something like `aws-cli/2.x.x Python/3.x.x ...`.
-
-### 5b. Save your access key on your laptop
-
-```bash
-aws configure
-```
-
-It asks four questions. Type your answer and press **Enter** after each one:
+### SEE IT
 
 ```text
-AWS Access Key ID [None]: <paste your Access key ID>
-AWS Secret Access Key [None]: <paste your Secret access key>
-Default region name [None]: us-east-1
-Default output format [None]: json
+$ make local
+...
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+api_url = "http://localhost:5000"
+PASS: /health answered
+PASS: /predict answered: {"confidence":0.95,"label":"LEGIT",...}
 ```
 
-(When you paste the secret key, it may not appear on screen. That is normal.)
+### UNDERSTAND IT
 
-### 5c. Check that AWS recognizes you
+In Chapter 06 you typed `docker build` and `docker run` yourself. Now you write a blueprint, and
+Terraform types them for you. Your laptop's Docker is the "cloud" for this stage.
 
-```bash
-aws sts get-caller-identity
+```text
+ stage-1-local/main.tf  ──terraform apply──▶  Docker on your laptop
+   (the blueprint)                              ├─ image: zero2ai-fraud-api:ch07-local
+                                                └─ container on port 5000  ◀── curl
 ```
 
-**What you should see:** something like this, with your own numbers:
+### BUILD IT
 
-```json
-{
-    "UserId": "AIDA...",
-    "Account": "123456789012",
-    "Arn": "arn:aws:iam::123456789012:user/terraform-student"
-}
-```
+**1. Install the tools** (once).
 
-If the last line ends in `user/terraform-student`, your laptop is connected to AWS as your
-everyday user.
+| Tool | Mac | Windows (use WSL for `make`) | Check |
+|---|---|---|---|
+| Terraform 1.10+ | `brew tap hashicorp/tap && brew install hashicorp/tap/terraform` | `winget install Hashicorp.Terraform` | `terraform -version` |
+| Docker | Docker Desktop (Chapter 06) | Docker Desktop (Chapter 06) | `docker info` |
+| make | already installed | inside WSL: `sudo apt install make` | `make --version` |
 
----
+> Prefer OpenTofu? Install it and add `TF=tofu` to every make command, e.g. `make local TF=tofu`.
 
-## Part 6: Install Terraform
-
-**On a Mac** (uses Homebrew, which you may have installed in Chapter 01):
-
-```bash
-brew tap hashicorp/tap
-brew install hashicorp/tap/terraform
-```
-
-**On Windows** (in PowerShell):
-
-```powershell
-winget install Hashicorp.Terraform
-```
-
-Then **close and reopen your terminal**.
-
-> No Homebrew or winget? Download Terraform from **https://developer.hashicorp.com/terraform/install**
-> and follow the instructions for your system.
-
-**Check it worked:**
-
-```bash
-terraform -version
-```
-
-**What you should see:** something like `Terraform v1.x.x`.
-
----
-
-## Part 7: Read the file before you run it
-
-Go to this chapter's folder:
+Close and reopen your terminal, then:
 
 ```bash
 cd chapter-07-terraform
+make tools
 ```
 
-Open `main.tf` in your editor. It has five blocks. Here's what each one does.
+**You should see** `ok` next to `terraform`, `docker`, and `curl`. Lines that say `later` are
+for Stages 2–4.
 
-### Block 1: which provider Terraform should use
+**2. Read the blueprint before you run it.** Open `stage-1-local/main.tf`. It has four parts:
 
 ```hcl
 terraform {
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
-    }
+    docker = { source = "kreuzwerker/docker", version = "~> 3.0" }
   }
 }
 ```
 
-Terraform works with many clouds. A **provider** is the plugin that lets it talk to one of
-them. This block says, "Use the official AWS provider, version 5."
-
-### Block 2: which region to build in
+"Use the Docker provider, version 3." A **provider** is the plugin that talks to one platform.
 
 ```hcl
-provider "aws" {
-  region = "us-east-1"
+resource "docker_image" "fraud_api" {
+  name = "zero2ai-fraud-api:${var.image_tag}"
+  build { context = abspath("${path.module}/${var.app_source_dir}") }
 }
 ```
 
-Build everything in the `us-east-1` region (Northern Virginia, USA). It's the same region you
-typed into `aws configure`.
-
-### Block 3: find the operating system image
+A **resource** creates something. This one runs `docker build` on the Chapter 06 folder.
+`var.image_tag` is a **variable**: a setting from `variables.tf` that you can change without
+editing this file.
 
 ```hcl
-data "aws_ami" "amazon_linux" {
-  most_recent = true
-  owners      = ["amazon"]
-
-  filter {
-    name   = "name"
-    values = ["al2023-ami-2023.*-x86_64"]
+resource "docker_container" "fraud_api" {
+  image = docker_image.fraud_api.image_id
+  ports {
+    internal = 5000
+    external = var.host_port
   }
 }
 ```
 
-Every server needs an operating system. An **AMI** (Amazon Machine Image) is a ready-made copy
-of one. A `data` block **looks something up** without creating anything. This one asks AWS for
-the newest official *Amazon Linux 2023* image. Image IDs change over time and are different in
-each region, so looking the ID up is safer than typing it in.
+This one runs the container. `docker_image.fraud_api.image_id` means "the image the block above
+built". Terraform sees that link and builds the image first.
 
-### Block 4: the server itself
+`outputs.tf` prints the URL when Terraform finishes.
 
-```hcl
-resource "aws_instance" "zero2ai_server" {
-  ami           = data.aws_ami.amazon_linux.id
-  instance_type = "t3.micro"
+**3. Run the four commands** (we do it together; `make local` runs the first three):
 
-  tags = {
-    Name        = "zero2ai-ai-server"
-    Environment = "dev"
-    Owner       = "T2S-Mentorship"
-  }
-}
+```bash
+cd stage-1-local
+terraform init      # downloads the Docker provider (once per folder)
+terraform plan      # preview: "Plan: 2 to add, 0 to change, 0 to destroy."
+terraform apply     # type yes
+cd ..
+bash tests/smoke.sh http://localhost:5000
 ```
 
-A `resource` block **creates** something. `aws_instance` is an EC2 server.
+**You do:** change `image_tag` without touching `main.tf`:
 
-- `ami = data.aws_ami.amazon_linux.id` uses the image found in Block 3.
-- `instance_type = "t3.micro"` sets the size: 2 small processors and 1 GB of memory. It is one of
-  the smallest sizes and is covered by the Free Tier.
-- `tags` are labels. They make the server easy to find in the AWS Console. `Name` is the name
-  shown in the list of servers.
-
-### Block 5: print the result
-
-```hcl
-output "server_ip" {
-  value = aws_instance.zero2ai_server.public_ip
-}
+```bash
+cd stage-1-local && terraform apply -var="image_tag=v2" && cd ..
 ```
 
-An `output` prints a value when Terraform finishes. This one prints the server's public
-**IP address**, which is its address on the internet.
+Read the plan first. Does Terraform replace the container or update it? (It replaces it: a
+container can't change its image while running.) Then open `http://localhost:5000/info`.
+
+### CHECK IT
+
+```bash
+make local
+```
+
+**Green result:** `PASS: /health answered` and `PASS: /predict answered`.
+
+When you're done: `make local-down` and type `yes`.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `Cannot connect to the Docker daemon` | Open Docker Desktop and wait until it says it's running. |
+| `port is already allocated` | Chapter 06's container is still running: `docker ps`, then `docker stop <name>`. Or use `terraform apply -var="host_port=5050"`. |
+
+### REMEMBER IT
+
+*Which command shows what Terraform **would** do without changing anything?* (`terraform plan`)
 
 ---
 
-## Part 8: Build it, check it, delete it
+## Stage 2 — Make it cloud-ready
 
-You'll run four commands, in this order. Stay in the `chapter-07-terraform` folder.
+**Goal:** turn the idea into a blueprint a company would accept: reusable, safe by default,
+tested, and scanned. Still free.
 
-### Step 1: `terraform init` (set up the folder)
-
-```bash
-terraform init
-```
-
-This downloads the AWS provider into a hidden `.terraform` folder. You only need to run it once
-per folder.
-
-**What you should see:** `Terraform has been successfully initialized!`
-
-### Step 2: `terraform plan` (preview only, changes nothing)
-
-```bash
-terraform plan
-```
-
-Terraform compares the file with what exists in your account and lists what it **would** do.
-Nothing is created yet.
-
-**What you should see:** a list with a `+` next to `aws_instance.zero2ai_server`, and at the end:
+### SEE IT
 
 ```text
-Plan: 1 to add, 0 to change, 0 to destroy.
+$ make check
+== validate stage-3-ship/aws
+Success! The configuration is valid.
+...
+tests/app_server.tftest.hcl... pass
+  run "secure_defaults"... pass
+  run "user_data_runs_the_requested_version"... pass
+  run "rejects_bad_names"... pass
+  run "rejects_empty_allow_list"... pass
+Success! 4 passed, 0 failed.
+Passed checks: 95, Failed checks: 0, Skipped checks: 8
+Stage 2 checks: GREEN
 ```
 
-Read the plan. Check that it says **1 to add** and that the `instance_type` is `t3.micro`.
+### UNDERSTAND IT
 
-### Step 3: `terraform apply` (build it for real)
+A blueprint for one house is fine. A company builds hundreds, so it uses a **standard floor
+plan** (a **module**) and changes only the address and size (the **variables**).
 
-```bash
-terraform apply
-```
+"Cloud-ready" means four things:
 
-Terraform shows the plan again and asks `Enter a value:`. Type **`yes`** and press Enter.
-(Anything other than `yes` cancels.)
-
-**What you should see,** after about 30–60 seconds:
+| Rule | How this chapter does it |
+|---|---|
+| Reusable | `stage-2-cloud-ready/modules/app-server/`: one server blueprint used by dev and prod |
+| Safe by default | No SSH port. Encrypted disk. IMDSv2 required. Port 80 open only to IPs you list. |
+| Checked before it runs | Variables refuse bad input (`validation` blocks); unit tests with a fake AWS |
+| Scanned | `checkov` looks for security mistakes; `tflint` looks for typos and bad habits |
 
 ```text
-Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
-
-Outputs:
-
-server_ip = "54.123.45.67"
+stage-2-cloud-ready/modules/app-server/
+  main.tf         the server, its firewall, its IAM role (badge)
+  variables.tf    the settings, each with a description and a check
+  outputs.tf      what it tells you afterwards (IP, ID)
+  templates/user_data.sh.tftpl   first-boot script: install Docker, fetch app, run it
+  tests/app_server.tftest.hcl    unit tests against a mock AWS (free)
 ```
 
-Your IP address will be different. **You now have a real server running in an AWS data center.**
+### BUILD IT
 
-**Check it in the AWS Console:**
-
-1. Go to the Console. In the top-right corner, make sure the region says **N. Virginia**
-   (`us-east-1`). If it doesn't, click it and choose **US East (N. Virginia)**.
-2. Search for **EC2** and open it. Click **Instances** in the left menu.
-3. You should see **zero2ai-ai-server** with **Instance state: Running**.
-
-### Step 4: `terraform destroy` (delete it, and never skip this)
+**1. Install the checkers** (optional but recommended):
 
 ```bash
-terraform destroy
+pip install checkov                 # security scanner
+brew install tflint                 # Mac. Windows/WSL: see github.com/terraform-linters/tflint
 ```
 
-Terraform lists what it will delete and asks `Enter a value:`. Type **`yes`** and press Enter.
+`make check` skips a checker that isn't installed and tells you.
 
-**What you should see:**
+**2. Read the module.** Open `modules/app-server/main.tf` and find these safe defaults:
 
-```text
-Destroy complete! Resources: 1 destroyed.
+- `aws_vpc_security_group_ingress_rule "http"`: one rule per address in `allowed_http_cidrs`,
+  port 80 only. There is no rule for port 22 (SSH).
+- `aws_iam_role_policy_attachment "ssm"`: the server's badge allows **only** Systems Manager,
+  so you can open a shell without SSH ([ADR 0003](docs/adr/0003-ssm-instead-of-ssh.md)).
+- `metadata_options { http_tokens = "required" }`: blocks a well-known way of stealing a
+  server's credentials.
+- `root_block_device { encrypted = true }`.
+- `precondition`: refuses to build if nobody is allowed to reach the server.
+
+**3. Read one test.** Open `modules/app-server/tests/app_server.tftest.hcl`. `mock_provider "aws"`
+is a fake AWS that answers instantly and costs nothing. Each `run` block plans the module and
+checks something, for example that the disk is encrypted.
+
+**4. Run all the checks:**
+
+```bash
+make check
 ```
 
-**Check in the Console:** refresh the EC2 **Instances** page. The server's state should change
-to **Shutting-down** and then **Terminated**. Terminated servers stay in the list for about an
-hour and then disappear. They don't cost anything.
+**You do:** prove a test protects you. In `modules/app-server/main.tf`, change
+`http_tokens = "required"` to `"optional"`. Run `make check`. The `secure_defaults` test fails
+and checkov complains. Put it back and run `make check` again.
 
-> You just used infrastructure as code to create and delete a cloud server. Many professional
-> cloud engineers do exactly these four steps every day.
+**5. (Optional) Rehearse on a fake AWS.** LocalStack runs an imitation of AWS in Docker, so you
+can practise `apply` and `destroy` with the real Stage 3 stack for free:
+
+```bash
+pip install terraform-local          # gives you the `tflocal` command
+make rehearse                        # type yes
+make rehearse-down
+```
+
+The fake server never actually runs your app; this is practice for the commands. If LocalStack
+asks for an auth token, create a free account at localstack.cloud and
+`export LOCALSTACK_AUTH_TOKEN=...`, or skip this step: it's optional.
+
+### CHECK IT
+
+```bash
+make check
+```
+
+**Green result:** `4 passed, 0 failed` and `Stage 2 checks: GREEN`.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `Unsupported Terraform Core version` | You have Terraform older than 1.10. Upgrade it (`brew upgrade hashicorp/tap/terraform`). |
+| `mock_provider` is not expected here | `terraform test` with mocks needs Terraform 1.7+ (OpenTofu 1.8+). Upgrade. |
+
+### REMEMBER IT
+
+*Name two safe defaults the module gives every server without you asking.*
 
 ---
 
-## Your daily AWS safety checklist
+## Stage 3 — Ship it
 
-Every time you use AWS from now on:
+**Goal:** the same blueprint builds a real server in the cloud, and the API answers from it.
 
-- [ ] Before building: run `terraform plan` and read what it will create.
-- [ ] After you finish: run `terraform destroy` and type `yes`.
-- [ ] Check the EC2 **Instances** page in the correct region. Nothing should say **Running**
-      unless you meant it to.
-- [ ] Once a week, open **Billing and Cost Management** and look at your costs for this month.
-      It should be $0.00, or a few cents covered by credits.
-- [ ] If a budget alert email arrives, sign in right away and delete what's running.
+### SEE IT
+
+The block at the top of this page: `Apply complete!` and two `PASS` lines from a server in AWS.
+
+### UNDERSTAND IT
+
+```text
+ your laptop                                   AWS us-east-1
+ ┌──────────────────────┐   terraform apply    ┌──────────────────────────────────────┐
+ │ stage-3-ship/aws     │ ───────────────────▶ │ default VPC                          │
+ │   uses Stage 2 module│                      │  ┌─ security group: 80 from YOUR IP ─┐ │
+ └──────────┬───────────┘                      │  │ EC2 t3.micro                       │ │
+            │ state                            │  │  docker: fraud API on port 80      │ │
+            ▼                                  │  │  IAM role: SSM only                │ │
+ ┌──────────────────────┐                      │  └────────────────────────────────────┘ │
+ │ S3: zero2ai-tfstate- │ ◀── locked while ─── └──────────────────────────────────────┘
+ │ <account>-<region>   │     anyone applies         ▲  curl from your laptop only
+ └──────────────────────┘
+```
+
+Two new ideas:
+
+- **Remote state.** Terraform's notebook moves from your laptop into an S3 bucket, encrypted
+  and versioned, with a lock so two people (or you and the Chapter 09 robot) never apply at once
+  ([ADR 0002](docs/adr/0002-state-in-s3-with-native-locking.md)).
+- **First boot.** The server runs `templates/user_data.sh.tftpl` once: it installs Docker, fetches
+  the course repo, builds the Chapter 06 image, and runs it on port 80
+  ([ADR 0005](docs/adr/0005-build-on-the-server-from-git.md)).
+
+### BUILD IT (AWS, the main path)
+
+**1. Set up your account safely.** Follow **[ACCOUNT_SETUP.md](stage-3-ship/aws/ACCOUNT_SETUP.md)**
+(45–60 minutes*, once). You'll finish with `aws sts get-caller-identity` showing
+`user/zero2ai-admin`, and **no access keys** on your laptop.
+
+In every new terminal:
+
+```bash
+export AWS_PROFILE=zero2ai-tf
+```
+
+**2. Create the state bucket** (once per account):
+
+```bash
+make state          # type yes
+```
+
+**You should see** `state_bucket = "zero2ai-tfstate-123456789012-us-east-1"` (your own account
+number).
+
+**3. Ship it:**
+
+```bash
+make ship CLOUD=aws
+```
+
+What this does, step by step (the Makefile prints each command):
+
+1. Looks up your public IP, so only you can reach the server.
+2. Writes `stage-3-ship/aws/backend.hcl` (which bucket and key hold this environment's state).
+3. `terraform init` with that backend, then `terraform apply -var-file=dev.tfvars`.
+   **Read the plan.** You should see `7 to add`: the IAM role, its policy attachment, the
+   instance profile, the security group, its two rules, and the server. Type `yes`.
+4. Waits for the server's first boot (3–5 minutes*) and runs the smoke test.
+
+**4. Look around** (we do it together):
+
+- **Console → EC2 → Instances** (region **N. Virginia**): `zero2ai-ch07-dev`, *Running*. Open
+  the **Tags** tab: `Project`, `Chapter`, `Environment`, `ManagedBy` were added to everything.
+- **Console → S3 →** your state bucket → `ch07/dev/terraform.tfstate`. That's Terraform's notebook.
+- **Open a shell without SSH.** Install the
+  [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html),
+  then copy the `shell_command` output:
+
+  ```bash
+  aws ssm start-session --target i-0abc123... --region us-east-1
+  sudo docker ps
+  sudo tail -n 5 /var/log/zero2ai-bootstrap.log
+  exit
+  ```
+
+**You do:** change the server's size to `t3.small` in `stage-3-ship/aws/dev.tfvars`, run
+`make ship CLOUD=aws`, and read the plan. Does Terraform rebuild the server or change it in place?
+(In place: AWS stops it, resizes it, and starts it again.) Put it back to `t3.micro`.
+
+**5. Delete it** (never skip this):
+
+```bash
+make down CLOUD=aws ENV=dev       # type yes
+```
+
+**You should see** `Destroy complete!`. Keep the state bucket: Chapters 08 and 09 use it.
+
+### BUILD IT (Azure alternative)
+
+Prerequisites: an Azure account, the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli),
+and a budget set in **Cost Management → Budgets**.
+
+```bash
+az login
+make ship CLOUD=azure          # builds stage-3-ship/azure
+make down CLOUD=azure
+```
+
+### BUILD IT (Google Cloud alternative)
+
+Prerequisites: a Google Cloud project with billing and a budget alert, the
+[gcloud CLI](https://cloud.google.com/sdk/docs/install), and the Compute Engine API turned on.
+
+```bash
+gcloud auth application-default login
+gcloud config set project YOUR_PROJECT_ID
+gcloud services enable compute.googleapis.com
+make ship CLOUD=gcp
+make down CLOUD=gcp
+```
+
+### Swap table: the same idea in each cloud
+
+| Idea | AWS (main) | Azure | Google Cloud |
+|---|---|---|---|
+| Server | EC2 instance `t3.micro` | Virtual Machine `Standard_B1s` | Compute Engine `e2-micro` |
+| Firewall | Security group | Network Security Group | VPC firewall rule + network tag |
+| First-boot script | `user_data` | `custom_data` | `metadata_startup_script` |
+| Server's identity | IAM role + instance profile | Managed identity | Service account |
+| Shell without SSH | SSM Session Manager | Azure Bastion / `az ssh vm` | IAP + OS Login |
+| Remote state | S3 with `use_lockfile` | Storage Account (`backend "azurerm"`) | GCS bucket (`backend "gcs"`) |
+| Budget | AWS Budgets | Cost Management budgets | Billing budgets |
+
+The Azure and Google Cloud stacks keep state on your laptop in this chapter. To move it, add a
+`backend "azurerm" {}` or `backend "gcs" {}` block and run `terraform init -migrate-state`.
+
+### CHECK IT
+
+```bash
+make ship CLOUD=aws
+```
+
+**Green result:** `Apply complete!` then `PASS: /health answered` and `PASS: /predict answered`.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `FAIL: .../health did not answer in 360s` | Open an SSM shell and read `/var/log/zero2ai-bootstrap.log` ([runbook](docs/runbook.md)). If your IP changed, run `make ship` again. |
+| `No default VPC for this user` | Your account has no default network. Console → VPC → **Actions → Create default VPC**. |
+
+### REMEMBER IT
+
+*Where does Terraform keep its notebook in Stage 3, and why not on your laptop?*
+
+---
+
+## Stage 4 — Harden it
+
+**Goal:** the production settings a company would insist on, applied to the **same** blueprint.
+
+### SEE IT
+
+```text
+$ make harden
+...
+alarm_names = [
+  "zero2ai-ch07-prod-system-check-recover",
+  "zero2ai-ch07-prod-instance-check-reboot",
+  "zero2ai-ch07-prod-cpu-high",
+]
+PASS: /health answered
+```
+
+And an email from AWS: *"AWS Notification – Subscription Confirmation"*.
+
+### UNDERSTAND IT
+
+Nothing new is copied. Stage 4 is `stage-4-harden/prod.tfvars` (different settings) plus one
+new module, `stage-4-harden/modules/guardrails`, that Stage 3 switches on with
+`enable_guardrails = true`.
+
+| Quality | What changes in prod | Where |
+|---|---|---|
+| **Reliable** | AWS recovers the server onto new hardware if its hardware fails, and reboots it if the OS hangs | `guardrails/main.tf` alarms with EC2 actions |
+| **Reliable** | The app version is pinned to a tag, so a rebuild gives the same server | `prod.tfvars` → `app_repo_ref` |
+| **Secure** | Termination protection; no SSH; encrypted disk; only your IP on port 80 | `prod.tfvars`, Stage 2 module |
+| **Secure** | Every accepted scanner finding is written down with a reason, not hidden | `#checkov:skip=...` comments |
+| **Cost-efficient** | A monthly budget for this chapter's tags, emailing at 80% actual and 100% forecast | `guardrails` budget |
+| **Observable** | 1-minute metrics; a CPU alarm; one email topic for every alarm | `guardrails` |
+| **Highly available** | **Not yet, honestly.** One server in one data center is a single point of failure. Chapter 08 fixes this with a load balancer and servers in several zones. | — |
+
+### BUILD IT
+
+```bash
+export TF_VAR_alert_email="you@example.com"     # where alarms go; never commit it
+make harden                                       # same as: make ship CLOUD=aws ENV=prod
+```
+
+1. Open the email from AWS and click **Confirm subscription**. No click, no alarm emails.
+2. **Console → CloudWatch → Alarms**: three alarms. They show *Insufficient data* for a few
+   minutes, then *OK*.
+3. **Console → Billing → Budgets**: `zero2ai-ch07-prod-monthly`.
+
+   The budget filters on the `Chapter` tag. AWS only counts a tag after you turn it on:
+   **Billing → Cost allocation tags** → tick `Chapter` and `Project` → **Activate**. It takes up
+   to 24 hours* to start counting.
+
+**You do: test the self-healing.** Pretend the operating system hung, and watch AWS reboot the
+server and the app come back by itself:
+
+```bash
+aws cloudwatch set-alarm-state \
+  --alarm-name zero2ai-ch07-prod-instance-check-reboot \
+  --state-value ALARM --state-reason "chaos test"
+```
+
+Within a minute you get an alarm email. The server reboots; `make smoke CLOUD=aws` passes again
+after 1–3 minutes* (the container comes back because it runs with `--restart always`).
+
+**Azure and Google Cloud:** the same ideas, different names.
+
+| Stage 4 idea | Azure | Google Cloud |
+|---|---|---|
+| Auto-recover/reboot | VM auto-recovery is built in for host failures; Application Health extension + repair | `scheduling { automatic_restart = true }` (default) + health checks |
+| Budget email | Cost Management budget with action group | Billing budget with email alerts |
+| Delete protection | Resource lock (`azurerm_management_lock`, `CanNotDelete`) | `deletion_protection = true` on the instance |
+| Metrics + alarms | Azure Monitor metric alerts | Cloud Monitoring alert policies |
+
+### CHECK IT
+
+**Green result:** three alarms in state **OK**, a confirmed email subscription, and
+`make smoke CLOUD=aws` passing after your chaos test.
+
+### Clean up (always)
+
+```bash
+make down CLOUD=aws ENV=prod      # switches off termination protection first, then destroys
+make down CLOUD=aws ENV=dev       # if you didn't already
+```
+
+Leave the state bucket if you're continuing to Chapter 08. When you're done with the course:
+`make down-state`.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `OperationNotPermitted ... DisableApiTermination` on destroy | Use `make down ENV=prod`: it turns termination protection off before destroying. |
+| No alarm emails | You didn't confirm the subscription. Check spam for the AWS email, or run `make harden` again to resend. |
+
+### REMEMBER IT
+
+*Your prod server's hardware fails at 3 a.m. Which alarm fires, and what does AWS do before you
+wake up?*
 
 ---
 
 ## Try it yourself (mini challenges)
 
-Do each one, then **run `terraform destroy` before moving on.**
+Run `make down` after each one.
 
-- **Rename the server.** Change `Name = "zero2ai-ai-server"` to a name of your choice. Run
-  `terraform apply`. Look at the plan: does Terraform replace the server or update it in place?
-  Check the new name in the EC2 console. Then destroy.
-- **Add a second output.** Under the existing output, add:
-
-  ```hcl
-  output "server_id" {
-    value = aws_instance.zero2ai_server.id
-  }
-  ```
-
-  Run `terraform apply`. You'll see the server's ID (it starts with `i-`) printed as well.
-  Then destroy.
-- **Read without building.** Run `terraform plan` after you have destroyed everything. Why
-  does it say `1 to add` again?
-- **Think it through.** You forgot to run `destroy` and left a `t3.micro` server running.
-  It costs about $0.01 per hour. How much would it cost after one month (about 730 hours)?
-  Which of your safety nets from Part 3 would warn you first?
-
----
-
-## If something breaks
-
-- **`aws: command not found`** or **`terraform: command not found`**: The tool isn't installed,
-  or your terminal was open during the install. Close the terminal, open a new one, and try
-  again. If it still fails, repeat the install step.
-- **`Unable to locate credentials`** or **`No valid credential sources found`**: Your laptop
-  doesn't have your access key yet. Run `aws configure` again (Part 5b) and paste the key from
-  your downloaded `.csv` file.
-- **`InvalidClientTokenId`** or **`SignatureDoesNotMatch`**: The access key was typed or pasted
-  incorrectly (often with an extra space). Run `aws configure` again and paste carefully.
-- **`UnauthorizedOperation`** or **`not authorized to perform: ec2:...`**: Your IAM user is
-  missing its permission. Go to IAM → Users → terraform-student → **Permissions** and check
-  that `AmazonEC2FullAccess` is attached.
-- **An error that mentions the Free plan or says the instance type isn't eligible**: Check that
-  `instance_type` is exactly `t3.micro`.
-- **Your account isn't ready yet**, or AWS says it's still being verified: New accounts can take
-  up to 24 hours to activate. Wait for the "Welcome" email, then try again.
-- **You can't see your server in the EC2 console**: You're probably looking at the wrong region.
-  Switch the region (top-right corner) to **US East (N. Virginia)**.
-- **You got a budget alert email**: Sign in, check EC2 → Instances in `us-east-1`, and run
-  `terraform destroy` in this folder. Then open **Billing and Cost Management → Bills** to see
-  what caused the cost.
-- **You lost your phone or authenticator app**: On the root sign-in page, choose
-  **Troubleshoot MFA** and follow the steps. AWS will verify you by email and phone.
-
----
+1. **Add an output.** Add `output "private_ip"` to the module and the AWS stack. Hint:
+   `aws_instance.this.private_ip`.
+2. **Add a test.** In `app_server.tftest.hcl`, add a `run` that checks the instance profile is
+   attached (`aws_instance.this.iam_instance_profile`).
+3. **Pin the version.** After `v0.7.0` exists, set `app_repo_ref = "v0.7.0"` in `prod.tfvars`
+   and replace the placeholder comment.
+4. **Think it through.** You left the Stage 3 server running for a month. Use
+   [docs/cost.md](docs/cost.md): what would it cost, and which safety net warns you first?
 
 ## What you just learned
 
-- **The cloud** means renting computers over the internet. **AWS** is the largest provider.
-- How to **create an AWS account**, protect the root user with **MFA**, and use the root user only
-  for account settings.
-- How to set **budgets** and **Free Tier alerts**, and that budgets warn you but don't stop charges.
-- Why you create an **IAM user** with limited permissions and an **access key** for your tools,
-  and why that key must stay secret.
-- How to install and connect the **AWS CLI** and **Terraform**.
-- How to read a `main.tf` file: `provider`, `data`, `resource`, and `output` blocks.
-- The four Terraform commands: `init` (set up), `plan` (preview), `apply` (build), and
-  `destroy` (delete). **`destroy` is the habit that prevents surprise bills.**
+- **Infrastructure as Code** with **Terraform**: `provider`, `resource`, `variable`, `output`,
+  and the four commands `init`, `plan`, `apply`, `destroy`.
+- **Modules** make one blueprint serve many environments; **validation**, **tests**, and
+  **scanners** catch mistakes before they cost money.
+- **Remote state** in S3 with locking, and why it never lives only on a laptop.
+- Secure defaults: no SSH (use **SSM**), **IMDSv2**, encrypted disks, least-privilege **IAM roles**,
+  and **short-lived credentials** for people.
+- Production guardrails: **budgets**, **self-healing alarms**, termination protection, pinned versions.
+- The same blueprint idea on **Azure** and **Google Cloud**.
+
+**Docs for this chapter:** [build-along sheet](docs/build-along.md) ·
+[decisions (ADRs)](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
 ## Where to next
 
-[Chapter 08 — Build bigger in the cloud](../chapter-08-cloud). You'll see how professionals
-split Terraform files into reusable pieces and store Terraform's records safely online.
+[Chapter 08 — The Neighborhood and the Front Door](../chapter-08-cloud): your own private network,
+a load balancer, and several servers across data centers, so one failure doesn't take the API down.

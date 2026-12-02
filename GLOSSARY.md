@@ -131,6 +131,58 @@ here. No definition assumes you already know another hard word.
 - **Vector database / ChromaDB** — A special store that holds those number-versions of text and
   finds the closest matches fast.
 
+## The foundation track (Chapters 07–09)
+
+- **The four stages** — Every chapter from 07 on: build it locally, make it cloud-ready, ship it,
+  harden it. See the [course map](COURSE_MAP.md).
+- **Provider (Terraform)** — A plugin that lets Terraform talk to one platform: Docker, AWS,
+  Azure, or Google Cloud.
+- **Resource / data source** — A thing Terraform builds / a thing Terraform only looks up.
+- **Module** — A reusable Terraform blueprint, like a standard floor plan used in many buildings.
+- **State** — Terraform's notebook of what it has built. Kept in an S3 bucket from Stage 3 on.
+- **State locking** — Only one person (or robot) can change things at a time; others wait.
+- **Plan / apply / destroy** — Preview the changes / make them / delete everything.
+- **OpenTofu** — The open-source twin of Terraform. Same files, `tofu` instead of `terraform`.
+- **Mock provider** — A pretend cloud used by `terraform test`, so tests run free and offline.
+- **LocalStack** — A pretend AWS that runs in Docker, for practice.
+- **Checkov / tflint** — Checkers that read Terraform for security mistakes / typos and bad habits.
+- **IAM role** — A badge a server or robot wears that says what it may do. No password, no keys.
+- **IMDSv2** — The safer way a server asks AWS "who am I?". Blocks a common credential-theft trick.
+- **SSM Session Manager** — Opens a shell on an AWS server without SSH, open ports, or key files.
+- **`aws login`** — Logs the AWS CLI in with your console sign-in and gives it credentials that
+  expire on their own.
+- **VPC** — Your own private network inside a cloud.
+- **Subnet (public / private)** — A slice of the VPC in one data center. Public ones have a road
+  to the internet; private ones don't.
+- **Availability Zone (AZ)** — A separate data center inside a region. Spread across AZs so one
+  fire doesn't close the bank.
+- **CIDR** — A way to write an address range, like `10.80.0.0/16`.
+- **Application Load Balancer (ALB)** — The front door that shares visitors across healthy servers.
+- **Health check** — The front door calling `/health` to decide which servers get visitors.
+- **Launch template** — The recipe for one new server.
+- **Auto Scaling group (ASG)** — Keeps the right number of healthy servers running, replacing sick
+  ones and adding more when busy.
+- **Security group reference** — A firewall rule that says "allow *that group*" instead of
+  "allow *these addresses*".
+- **Chaos test** — Breaking something on purpose to prove users don't notice.
+- **Pull request (PR)** — "Please review and merge my change."
+- **Lint** — An automatic check for bugs, bad patterns, and style.
+- **Coverage** — How much of the code the tests actually run.
+- **gunicorn** — A production web server for Python apps.
+- **OIDC (for CI)** — The robot proves "I am this repo's workflow" and the cloud hands back
+  credentials that expire within an hour. No stored keys.
+- **Immutable tag** — An image label that can never be moved to different contents.
+- **SBOM** — Software bill of materials: the full ingredient list of an image.
+- **Image signing (cosign)** — A tamper-proof stamp saying who built an image.
+- **Provenance** — A signed record of how, where, and from which commit something was built.
+- **Pinned action (SHA)** — Using an exact commit of a GitHub Action, so nobody can swap its code.
+- **Branch protection** — Rules that stop anyone changing `main` without green checks.
+- **Environment (GitHub)** — A named deploy target that can require approval and only run from `main`.
+- **Dependabot** — A GitHub robot that opens pull requests to update dependencies.
+- **CodeQL** — GitHub's code scanner for security bugs.
+- **ADR (Architecture Decision Record)** — A short note: the choice, the options, and why.
+- **Runbook** — Step-by-step instructions for when an alarm fires.
+
 ## The cloud track (Chapters 10–18)
 
 - **EKS (Elastic Kubernetes Service)** — Kubernetes that AWS runs for you. Same `kubectl`

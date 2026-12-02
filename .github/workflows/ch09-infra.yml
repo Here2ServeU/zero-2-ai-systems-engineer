@@ -1,0 +1,113 @@
+# Chapter 09, Stage 3: the robot runs Terraform for Chapter 08.
+#
+#   pull request  -> terraform plan with a READ-ONLY role; the plan is posted
+#                    to the run summary so reviewers see exactly what changes.
+#   manual run    -> terraform apply with a separate role, only through the
+#                    protected "aws-dev" environment (a human approves it).
+#
+# Turned OFF until these repository variables exist (`make ship` prints them):
+#   AWS_REGION  AWS_PLAN_ROLE_ARN  AWS_APPLY_ROLE_ARN  TF_STATE_BUCKET
+#   CH08_ALLOWED_HTTP_CIDRS   e.g. ["203.0.113.10/32"]
+name: ch09 Infra (Chapter 08 plan/apply)
+
+on:
+  pull_request:
+    paths:
+      - "chapter-08-cloud/stage-2-cloud-ready/**"
+      - "chapter-08-cloud/stage-3-ship/aws/**"
+      - "chapter-08-cloud/stage-4-harden/**"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "plan or apply (apply needs approval on the aws-dev environment)"
+        type: choice
+        options: [plan, apply]
+        default: plan
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch09-infra-ch08-dev # one Terraform run at a time; state is locked anyway
+  cancel-in-progress: false
+
+env:
+  STACK: chapter-08-cloud/stage-3-ship/aws
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  plan:
+    if: vars.AWS_PLAN_ROLE_ARN != '' && (github.event_name == 'pull_request' || inputs.action == 'plan')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+      - name: terraform init
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          terraform -chdir="$STACK" init \
+            -backend-config="bucket=${BUCKET}" -backend-config="key=ch08/dev/terraform.tfstate" \
+            -backend-config="region=${REGION}" -backend-config="use_lockfile=true" -backend-config="encrypt=true"
+      - name: terraform plan
+        env:
+          TF_VAR_allowed_http_cidrs: ${{ vars.CH08_ALLOWED_HTTP_CIDRS }}
+          TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+        run: |
+          set -o pipefail
+          terraform -chdir="$STACK" plan -lock=true -var-file=dev.tfvars -no-color | tee plan.txt
+          {
+            echo "### Terraform plan: Chapter 08 dev"
+            echo '```text'
+            grep -E '^(Plan:|No changes|  # )' plan.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    if: vars.AWS_APPLY_ROLE_ARN != '' && github.event_name == 'workflow_dispatch' && inputs.action == 'apply' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: aws-dev # Stage 4: require a reviewer on this environment
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+      - name: terraform init
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          REGION: ${{ vars.AWS_REGION }}
+        run: |
+          terraform -chdir="$STACK" init \
+            -backend-config="bucket=${BUCKET}" -backend-config="key=ch08/dev/terraform.tfstate" \
+            -backend-config="region=${REGION}" -backend-config="use_lockfile=true" -backend-config="encrypt=true"
+      - name: terraform apply
+        env:
+          TF_VAR_allowed_http_cidrs: ${{ vars.CH08_ALLOWED_HTTP_CIDRS }}
+          TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+        run: terraform -chdir="$STACK" apply -auto-approve -var-file=dev.tfvars

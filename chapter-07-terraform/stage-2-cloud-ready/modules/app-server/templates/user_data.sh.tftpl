@@ -1,0 +1,29 @@
+#!/bin/bash
+# First-boot script (cloud-init). Runs once, as root, when the server starts.
+# Log: /var/log/zero2ai-bootstrap.log  (read it through SSM if the API never answers)
+set -euxo pipefail
+exec > >(tee -a /var/log/zero2ai-bootstrap.log) 2>&1
+
+# 1. Tools: Docker to run the app, Git to fetch it.
+if command -v dnf >/dev/null 2>&1; then
+  dnf install -y docker git
+else
+  apt-get update -y
+  apt-get install -y docker.io git
+fi
+systemctl enable --now docker
+
+# 2. Fetch the exact version of the app we were asked for.
+rm -rf /opt/zero2ai
+git clone --depth 1 --branch "${repo_ref}" "${repo_url}" /opt/zero2ai
+
+# 3. Build and run it. --restart always brings it back after a reboot.
+docker build -t zero2ai-fraud-api:local "/opt/zero2ai/${app_dir}"
+docker rm -f fraud-api 2>/dev/null || true
+docker run -d --name fraud-api --restart always \
+  -p 80:5000 \
+  -e APP_VERSION="${app_version}" \
+  --log-opt max-size=10m --log-opt max-file=3 \
+  zero2ai-fraud-api:local
+
+echo "zero2ai bootstrap finished"

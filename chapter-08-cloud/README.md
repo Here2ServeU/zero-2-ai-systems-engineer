@@ -1,786 +1,441 @@
-# Chapter 08 — Build bigger in the cloud
+# Chapter 08 — The Neighborhood and the Front Door (VPC + load balancer)
 
-> Matches **Chapter 08** in the book. The Terraform project for this chapter is in the
-> [`terraform/`](terraform) folder.
+> Matches **Chapter 08** in the book. Block **2 of 12** on the [course map](../COURSE_MAP.md).
+> Milestone tag: `v0.8.0`. Builds on [Chapter 07](../chapter-07-terraform) (same state bucket,
+> same habits).
 
-**Labels:** Needs an account that may cost money · Needs the internet · Easier with a helper the first time
+| Stage | Label |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Runs free on your laptop** |
+| 3. Ship it | **Needs an account that may cost money** |
+| 4. Harden it | **Needs an account that may cost money** (the NAT gateways are not cheap: read [cost](docs/cost.md)) |
 
 ---
+
+## The finished thing
+
+You terminate a running server on purpose, in the middle of steady traffic, and nobody notices:
+
+```text
+$ make chaos
+>>> terminating i-0abc...
+----
+requests: 600   ok: 600   failed: 0
+PASS: no visitor noticed anything
+>>> The Auto Scaling group is starting a replacement.
+```
+
+```text
+THE FRAUD-CHECK BANK                     blocks built: 2 of 12
+  [07 Blueprint office] ................. built
+  [08 Neighborhood + front door]  <-- you are here (lit)
+  [09 Robot inspector] .................. next
+```
 
 ## The big idea (in plain words)
 
-In [Chapter 07](../chapter-07-terraform) you wrote one `main.tf` file and built one server.
-That's perfect for a first try. Real teams need more:
+In Chapter 07 your bank had **one teller** standing on a public street. If that teller got sick,
+the bank closed.
 
-- They build the **same** setup several times: one copy to experiment in (**dev**), one to test
-  changes in (**qa**), and the real one customers use (**prod**).
-- Several people work on it, so Terraform's records can't live on one person's laptop.
-- Nobody wants to copy and paste the same code three times.
+A real bank has:
 
-Professionals solve this with four habits, and you'll use all four in this chapter:
+- a **neighborhood** with public streets and private back rooms (a **VPC** with **public** and
+  **private subnets**),
+- spread across **several buildings** in different parts of town, so one fire doesn't close it
+  (**Availability Zones**),
+- a **front door** that sends each visitor to a free teller, and stops sending them to a teller
+  who isn't answering (a **load balancer**),
+- a **manager** who hires a replacement whenever a teller leaves, and extra tellers when the line
+  gets long (an **Auto Scaling group**).
 
-1. **Modules.** A module is a reusable building block, like a LEGO brick. You write the "server"
-   brick once and snap it into every environment.
-2. **A remote backend.** Terraform keeps a record (the **state file**) of everything it built.
-   You'll store it in an **S3 bucket** (a folder in the cloud) so it's safe, backed up, and
-   shared.
-3. **State locking.** A small **DynamoDB table** acts like a "do not disturb" sign. While one
-   person runs `apply`, nobody else can run it at the same time and mess up the record.
-4. **Environments as settings files.** dev, qa, and prod use the **same code**. Only a short
-   settings file (`dev.tfvars`, `qa.tfvars`, `prod.tfvars`) is different.
-
-You'll also make the operating system image (the **AMI**) a setting. Terraform looks up the
-newest matching image every time, using a search pattern stored in `variables.tf`.
-
-> **Chapter 10 uses this same project layout.** It has its own copy in
-> `chapter-10-kubernetes/terraform`: a backend, a `modules/` folder (with this same `vpc`
-> brick), and the same dev / qa / prod environments. Learn the layout well here and Chapter 10
-> will feel familiar.
-
-Plan for about **60 minutes**.
+```text
+                   your laptop (only your IP is allowed in)
+                                │
+          ┌─────────────────────▼─────────────────────────────┐
+          │ VPC 10.80.0.0/16                                  │
+          │  public subnets   ┌─────── ALB (front door) ─────┐ │
+          │  (street)         │  AZ a          AZ b          │ │
+          │                   └──────┬──────────────┬────────┘ │
+          │                          │ only the ALB │          │
+          │  app subnets      ┌──────▼─────┐ ┌──────▼─────┐    │
+          │  (vault in prod)  │ teller 1   │ │ teller 2   │    │
+          │                   └────────────┘ └────────────┘    │
+          │                   Auto Scaling group: replaces sick tellers
+          └────────────────────────────────────────────────────┘
+```
 
 ## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
 
-- **Module**: A folder of Terraform code you can reuse, filling in a few blanks (variables) each
-  time.
-- **Root module / stack**: The folder you actually run `terraform` in. It snaps modules
-  together. In this chapter that's `terraform/ec2/`.
-- **State file**: Terraform's record of what it has built (`terraform.tfstate`). Terraform reads
-  it to know what already exists.
-- **Backend**: Where the state file is stored. Chapter 07 kept it on your laptop. This chapter
-  keeps it in S3.
-- **S3 bucket**: A folder in AWS for storing files. Bucket names must be unique across all of AWS.
-- **DynamoDB table**: A simple AWS database. Here it holds one small row: the lock.
-- **State locking**: Stops two people from changing the same infrastructure at the same time.
-- **Environment**: A separate copy of your setup, such as dev, qa, or prod.
-- **`.tfvars` file**: A settings file that fills in variables for one environment.
-- **`.tfbackend` file**: A settings file that tells Terraform where to store one environment's
-  state.
-- **AMI (Amazon Machine Image)**: A ready-made copy of an operating system that a server starts
-  from.
-- **VPC (Virtual Private Cloud)**: Your own private network inside AWS. Each environment gets one.
-- **Subnet**: A smaller slice of a VPC, inside one data center (Availability Zone).
-- **Security group**: A firewall around your servers. It lists who may connect, and on which port.
-- **SSH**: A secure way to log in to a remote computer from your terminal.
+- **VPC (Virtual Private Cloud)**: your own private network inside AWS.
+- **Subnet**: a slice of the VPC's addresses in one Availability Zone. **Public** subnets have a
+  road to the internet; **private** ones don't.
+- **Availability Zone (AZ)**: a separate data center (or group of them) inside a region.
+- **CIDR**: a way to write an address range, like `10.80.0.0/16` (65,536 addresses).
+- **Internet gateway**: the road between a VPC and the internet.
+- **NAT gateway**: a one-way door that lets private servers reach out without anyone reaching in.
+- **Load balancer (ALB)**: the front door that shares requests across healthy servers.
+- **Target group / health check**: the list of servers behind the ALB, and the `/health` call it
+  uses to decide who is healthy.
+- **Launch template**: the recipe for one new server.
+- **Auto Scaling group (ASG)**: keeps the right number of healthy servers running.
+- **Security group reference**: a firewall rule that says "allow *that group*" instead of "allow
+  *these addresses*".
 
-## What you will build
+---
+
+## Stage 1 — Build it locally
+
+**Goal:** a front door and three tellers on your laptop. Kill one; nobody notices. Free.
+
+### SEE IT
 
 ```text
-terraform/
-├── backend/                 # Run ONCE. Creates the S3 bucket + DynamoDB lock table.
-│   ├── main.tf
-│   ├── variables.tf
-│   └── outputs.tf
-├── modules/                 # Reusable LEGO bricks. You never run terraform in here.
-│   ├── vpc/                 #   a private network with public subnets
-│   │   ├── main.tf
-│   │   ├── variables.tf
-│   │   ├── outputs.tf
-│   │   └── versions.tf
-│   └── ec2/                 #   AMI lookup + security group + key pair + servers
-│       ├── main.tf
-│       ├── variables.tf
-│       ├── outputs.tf
-│       └── versions.tf
-└── ec2/                     # The stack you run. Snaps the bricks together.
-    ├── main.tf
-    ├── variables.tf         #   includes the AMI search pattern
-    ├── outputs.tf
-    └── environments/
-        ├── dev.tfvars       #   settings for each environment
-        ├── qa.tfvars
-        ├── prod.tfvars
-        ├── dev.tfbackend    #   where each environment's state is stored
-        ├── qa.tfbackend
-        └── prod.tfbackend
+$ make chaos-local
+>>> stopping teller 3f2a9c81d0e4
+----
+requests: 100   ok: 100   failed: 0
+different tellers that answered: 3
+PASS: no visitor noticed anything
+>>> replacing the lost teller (an Auto Scaling group does this for you in AWS)
+>>> tellers running now: 3 of 3
 ```
 
-When you run it, each environment gets its own network and servers, and its own state file in
-the shared bucket:
+### UNDERSTAND IT
 
-| Environment | Network (VPC)  | Servers           | State file in S3             |
-| ----------- | -------------- | ----------------- | ---------------------------- |
-| dev         | `10.10.0.0/16` | 1 × `t3.micro`    | `ec2/dev/terraform.tfstate`  |
-| qa          | `10.20.0.0/16` | 1 × `t3.micro`    | `ec2/qa/terraform.tfstate`   |
-| prod        | `10.30.0.0/16` | 2 × `t3.small`    | `ec2/prod/terraform.tfstate` |
+| Laptop (Stage 1) | AWS (Stage 3) |
+|---|---|
+| `street` Docker network | public subnets |
+| `vault` Docker network (`internal: true`) | private subnets |
+| nginx `front-door` | Application Load Balancer |
+| `fraud-api` × 3 (`replicas: 3`) | Auto Scaling group of servers |
+| `proxy_next_upstream` (try another teller) | ALB health checks |
+| you run `docker compose up --scale` | ASG replaces servers by itself |
 
----
+Open `stage-1-local/docker-compose.yml`. The `fraud-api` service has **no `ports:`**. The only way
+in is through `front-door`. Open `stage-1-local/nginx.conf`: `upstream tellers` lists the API, and
+Docker's DNS answers with all three copies.
 
-## Money and safety: read this before you start
-
-The rules are the same as Chapter 07, plus a few new ones:
-
-- **Build one environment at a time, then destroy it.** `t3.micro` and `t3.small` are Free
-  Tier eligible. Running dev for an hour costs about one cent. Prod has two servers, so it costs
-  a bit more, and your credits cover it.
-- **The S3 bucket and DynamoDB table cost almost nothing** (fractions of a cent per month at
-  this size). You can leave them in place until you finish this chapter.
-- **Always run `terraform destroy` for each environment you built.** Part 8 shows how.
-- **Never commit SSH private keys or state files to GitHub.** This repo's `.gitignore`
-  already ignores `*.tfstate` and `.terraform/` (this chapter's `.gitignore` also ignores `*.pem`),
-  and you keep your SSH keys in `~/.ssh`, outside the project. Terraform never sees them.
-- Your Chapter 07 **budgets** are still watching. They warn you; they don't stop spending.
-
-## What you need before you start
-
-- [ ] **Chapter 07 finished**: AWS account with MFA, budgets, the `terraform-student` user, the
-      AWS CLI, and Terraform installed.
-- [ ] `aws sts get-caller-identity` shows `user/terraform-student`.
-- [ ] `terraform -version` shows `v1.5` or newer.
-
----
-
-## Part 1: Give your IAM user two more permissions
-
-In Chapter 07 your `terraform-student` user could only manage EC2. Now Terraform also needs to
-create an S3 bucket and a DynamoDB table.
-
-1. Sign in to the AWS Console as the **root user**. (Only the root user can change permissions
-   right now.)
-2. Search for **IAM** and open it. Click **Users**, then **terraform-student**.
-3. Open the **Permissions** tab and click **Add permissions → Add permissions**.
-4. Choose **Attach policies directly**.
-5. Search for and tick **`AmazonS3FullAccess`**.
-6. Clear the search, then search for and tick **`AmazonDynamoDBFullAccess`**.
-7. Click **Next**, then **Add permissions**.
-
-**What you should see:** three policies on the Permissions tab: `AmazonEC2FullAccess`,
-`AmazonS3FullAccess`, and `AmazonDynamoDBFullAccess`.
-
-> VPCs, subnets, and security groups are part of EC2, so `AmazonEC2FullAccess` already covers them.
-
----
-
-## Part 2: Read the project before you run it
-
-Open the `chapter-08-cloud/terraform` folder in your editor.
-
-### 2a. `backend/main.tf`: the shared, locked notebook
-
-This stack creates two things. Every other stack in this chapter stores its state there.
-(Chapter 10 builds its own, separate backend the same way.)
-
-```hcl
-data "aws_caller_identity" "current" {}
-
-resource "aws_s3_bucket" "tf_state" {
-  bucket        = "${var.project_name}-tfstate-${data.aws_caller_identity.current.account_id}"
-  force_destroy = true
-}
-```
-
-- `aws_caller_identity` looks up your 12-digit account number. Adding it to the name makes the
-  bucket name unique across all of AWS, for example `zero2ai-tfstate-123456789012`.
-- The file also turns on **versioning** (every old copy of the state is kept), **encryption**,
-  and **blocks all public access**. State files can contain secrets.
-
-```hcl
-resource "aws_dynamodb_table" "tf_lock" {
-  name         = "${var.project_name}-terraform-locks"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "LockID"
-  ...
-}
-```
-
-- This is the lock table. When you run `plan` or `apply`, Terraform writes a row with the
-  `LockID`. If someone else tries at the same time, they get an error saying the state is
-  locked. When you finish, the row is removed.
-- `PAY_PER_REQUEST` means you pay only when it's used: fractions of a cent.
-
-> **Why does the backend stack keep its own state on your laptop?** It creates the bucket.
-> The bucket doesn't exist until this stack runs, so this one stack can't store its state there.
-> Its state file stays in `terraform/backend/`. Don't delete it.
-
-### 2b. `modules/vpc/`: a private network brick
-
-It creates a **VPC** using the address range you give it, an **internet gateway** (the door to
-the internet), and **public subnets** in different Availability Zones. Look at this line:
-
-```hcl
-cidr_block = cidrsubnet(var.cidr_block, 8, count.index + 1)
-```
-
-It cuts the VPC range into smaller `/24` slices automatically: `10.10.1.0/24`, `10.10.2.0/24`,
-and so on. You never type subnet ranges by hand.
-
-There's also a `subnet_tags` variable that adds extra labels to the subnets. Chapter 10 uses it
-to tag the subnets so Kubernetes can find them.
-
-### 2c. `modules/ec2/`: the server brick, with a dynamic AMI
-
-The first block looks up the AMI:
-
-```hcl
-data "aws_ami" "selected" {
-  most_recent = true
-  owners      = var.ami_owners
-
-  filter {
-    name   = "name"
-    values = [var.ami_name_filter]
-  }
-}
-```
-
-In Chapter 07 the search pattern was typed straight into the code. Now it comes from a
-**variable**, so you can change the operating system without editing the module.
-
-- `var.ami_name_filter` is the name to search for. `*` means "anything here".
-- `var.ami_owners` says who must own the image (`amazon`). This stops you from picking up a
-  look-alike image made by a stranger.
-- `most_recent = true`: if several images match, use the newest one.
-
-The rest of the module creates:
-
-- A **security group** (firewall). All outbound traffic is allowed. Inbound **SSH** (port 22)
-  is allowed **only** from the addresses in `allowed_ssh_cidrs`. The `ec2` stack fills that list
-  with your own public IP automatically (Part 4), so nobody else can reach port 22.
-  An optional inbound **All traffic** rule (every protocol and port) is created only for the
-  addresses in `allowed_all_traffic_cidrs`. It's empty by default, so the rule doesn't exist
-  until you add a range.
-- A **key pair**, when `create_key_pair = true`. The `ec2` stack turns this on and passes in the
-  **public** key you made with `ssh-keygen` (Part 4).
-- `instance_count` **servers**, spread across the subnets. Each one uses the looked-up AMI, has
-  an encrypted disk, and requires **IMDSv2** (a security setting that protects the server's
-  credentials).
-
-### 2d. `ec2/variables.tf`: where the AMI is chosen
-
-```hcl
-variable "ami_name_filter" {
-  type    = string
-  default = "al2023-ami-2023.*-x86_64"
-}
-
-variable "ami_owners" {
-  type    = list(string)
-  default = ["amazon"]
-}
-```
-
-These are the two settings the lookup uses. The defaults find the newest **Amazon Linux 2023**
-image. Any environment's `.tfvars` file can override them.
-
-### 2e. `ec2/main.tf`: snapping the bricks together
-
-```hcl
-terraform {
-  backend "s3" {}
-  ...
-}
-```
-
-The backend block is **empty on purpose**. If the bucket and file name were written here, dev,
-qa, and prod would all share one state file and overwrite each other. Instead, you supply the
-details when you run `terraform init` (Part 5).
-
-```hcl
-provider "aws" {
-  region = var.aws_region
-
-  default_tags {
-    tags = {
-      Project     = var.project_name
-      Stack       = local.stack
-      Environment = var.environment
-      Owner       = var.owner
-      ManagedBy   = "terraform"
-    }
-  }
-}
-```
-
-`default_tags` puts these labels on **every** resource automatically. In the AWS Console you
-can tell at a glance which environment a server belongs to.
-
-```hcl
-module "vpc" {
-  source      = "../modules/vpc"
-  name_prefix = local.name_prefix
-  cidr_block  = var.vpc_cidr
-  ...
-}
-
-module "ec2" {
-  source          = "../modules/ec2"
-  vpc_id          = module.vpc.vpc_id
-  subnet_ids      = module.vpc.public_subnet_ids
-  ami_name_filter = var.ami_name_filter
-  ami_owners      = var.ami_owners
-  ...
-}
-```
-
-Each `module` block snaps in a brick and fills in its blanks. Notice how the `ec2` brick
-receives `module.vpc.vpc_id`: one brick's **output** becomes another brick's **input**.
-
-### 2f. `ec2/environments/`: the only part that differs
-
-`dev.tfvars`:
-
-```hcl
-environment    = "dev"
-vpc_cidr       = "10.10.0.0/16"
-instance_type  = "t3.micro"
-instance_count = 1
-ssh_private_key_path = "~/.ssh/zero2ai-ec2-dev.pem"
-allowed_ssh_cidrs = []
-```
-
-`prod.tfvars` uses `10.30.0.0/16`, `t3.small`, and **2** servers. Same code, different
-settings.
-
-`dev.tfbackend`:
-
-```hcl
-key            = "ec2/dev/terraform.tfstate"
-region         = "us-east-1"
-dynamodb_table = "zero2ai-terraform-locks"
-encrypt        = true
-```
-
-This tells Terraform which file in the bucket belongs to dev, and which table to lock. The
-bucket name isn't in the file because it contains your account number. You'll pass it in from
-the backend's output.
-
----
-
-## Part 3: Create the backend (once)
+### BUILD IT
 
 ```bash
-cd chapter-08-cloud/terraform/backend
-terraform init
-terraform plan
+cd chapter-08-cloud
+make tools
+make local
 ```
 
-**What you should see:** `Plan: 5 to add, 0 to change, 0 to destroy.` (bucket, versioning,
-encryption, public-access block, lock table).
+**You should see** the image build, then two `PASS` lines from `http://localhost:8080`.
+
+**We do:** watch the front door share the work. Run this five times:
 
 ```bash
-terraform apply
+curl -si localhost:8080/health | grep X-Teller
 ```
 
-Type **`yes`**. After a few seconds:
+The address changes: three different tellers are answering.
+
+**You do:** prove the vault is closed. Try to reach a teller directly:
+
+```bash
+docker compose -f stage-1-local/docker-compose.yml exec front-door wget -qO- http://fraud-api:5000/health   # works: the door is inside
+curl -s --max-time 3 localhost:5000/health || echo "no direct way in"                                     # fails: good
+```
+
+### CHECK IT
+
+```bash
+make chaos-local
+```
+
+**Green result:** `failed: 0` and `PASS: no visitor noticed anything`. Then `make local-down`.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `host not found in upstream "fraud-api:5000"` | nginx started before the tellers. Run `make local` again. |
+| `Bind for 0.0.0.0:8080 failed: port is already allocated` | Something uses port 8080. Change `"8080:80"` to `"8081:80"` and use 8081. |
+
+### REMEMBER IT
+
+*Why does the `fraud-api` service have no `ports:` line?*
+
+---
+
+## Stage 2 — Make it cloud-ready
+
+**Goal:** two reusable, tested modules: a `network` and a `web-tier`. Free.
+
+### SEE IT
 
 ```text
-Outputs:
-
-account_id   = "123456789012"
-lock_table   = "zero2ai-terraform-locks"
-region       = "us-east-1"
-state_bucket = "zero2ai-tfstate-123456789012"
+$ make check
+tests/network.tftest.hcl... pass       (5 runs)
+tests/web_tier.tftest.hcl... pass      (4 runs)
+docker-compose.yml: valid
+Passed checks: 128, Failed checks: 0, Skipped checks: 10
+Stage 2 checks: GREEN
 ```
 
-**Check in the Console:** open **S3** and find `zero2ai-tfstate-<your account number>` (empty
-for now). Open **DynamoDB → Tables** and find `zero2ai-terraform-locks`.
-
----
-
-## Part 4: Create your SSH keys and how SSH access works
-
-This part copies how real teams handle server access in production:
-
-- **You create the key yourself, on your own machine.** Terraform only reads the **public** key
-  (`.pub`) and registers it with AWS. The private key (`.pem`) never goes into Terraform, so it
-  never ends up in the state file in S3, where anyone with access to the bucket could read it.
-- **One key per environment.** If your dev key leaks, prod is still safe. You can also replace
-  (rotate) one environment's key without touching the others.
-- **SSH is open only to your IP**, never to the whole internet (`0.0.0.0/0`).
-
-### Step 1: Create one key per environment
-
-```bash
-ssh-keygen -t rsa -b 4096 -m PEM -C "zero2ai-dev"  -f ~/.ssh/zero2ai-ec2-dev.pem
-ssh-keygen -t rsa -b 4096 -m PEM -C "zero2ai-qa"   -f ~/.ssh/zero2ai-ec2-qa.pem
-ssh-keygen -t rsa -b 4096 -m PEM -C "zero2ai-prod" -f ~/.ssh/zero2ai-ec2-prod.pem
-```
-
-(On Windows PowerShell, use `-f $HOME\.ssh\zero2ai-ec2-dev.pem` and so on.)
-
-- `-m PEM` saves the private key in PEM format, the same `.pem` format AWS gives you when you
-  create a key in the Console.
-- Each command asks for a **passphrase**. Press Enter twice to skip it for dev and qa. **Set one
-  for prod.** Then, even if someone copies the file, they can't use it without the passphrase.
-
-Each command creates two files:
-
-| File | What it is | Who gets it |
-| --- | --- | --- |
-| `~/.ssh/zero2ai-ec2-dev.pem` | **Private** key | Only you. Never share it, never commit it. |
-| `~/.ssh/zero2ai-ec2-dev.pem.pub` | **Public** key | Terraform reads it and gives it to AWS. |
-
-Lock the private keys down so only you can read them (`ssh` refuses to use a key that others
-can read):
-
-```bash
-chmod 400 ~/.ssh/zero2ai-ec2-*.pem
-```
-
-### Step 2: Check the path in each `.tfvars` file
-
-Each environment's `.tfvars` file says which key it uses:
-
-```hcl
-ssh_private_key_path = "~/.ssh/zero2ai-ec2-dev.pem"
-```
-
-Terraform checks that the `.pem` file and its `.pem.pub` file both exist **before** it plans
-anything. If either one is missing, it stops with `SSH key not found` and shows you the
-`ssh-keygen` command to run.
-
-### Step 3: Your IP is allowed automatically
-
-On every `plan`, Terraform asks `https://checkip.amazonaws.com` for your public IP
-(`data "http" "my_ip"`) and adds it to `allowed_ssh_cidrs` with `/32` at the end (that means
-"only this one address"). To see it yourself:
-
-```bash
-curl https://checkip.amazonaws.com
-```
-
-To let another address in too (for example, a teammate or an office), list it in the `.tfvars`
-file:
-
-```hcl
-allowed_ssh_cidrs = ["203.0.113.10/32"]
-```
-
-When Terraform runs from a CI pipeline (Chapter 09), the "current IP" would be the CI server's,
-not yours. Set `allow_my_ip = false` there and list the allowed addresses explicitly.
-
-> Your home IP can change. If SSH stops working another day, just run `apply` again: the
-> lookup picks up your new IP and updates the rule.
-
-#### Optional: allow all inbound traffic from a trusted range
-
-Sometimes servers need to reach each other on many ports (for example, an app talking to a
-database). Instead of adding one rule per port, you can add an inbound **All traffic** rule
-(protocol `-1` = every protocol and port) for a range you trust. List it in the `.tfvars` file:
-
-```hcl
-# dev.tfvars: let dev's servers talk to each other on any port
-allowed_all_traffic_cidrs = ["10.10.0.0/16"]
-```
-
-Run `plan` and you'll see one extra `aws_vpc_security_group_ingress_rule.all_traffic` per range.
-To remove the rule, set the list back to `[]` and run `apply`.
-
-> Never put `"0.0.0.0/0"` here. That opens **every** port on your servers to the whole
-> internet. Use your VPC range or a single `/32` address.
-
-### Rotating a key
-
-Teams replace keys regularly, and right away when someone leaves or a laptop is lost. To
-rotate the dev key, make a new key at the same path and apply:
-
-```bash
-rm -f ~/.ssh/zero2ai-ec2-dev.pem ~/.ssh/zero2ai-ec2-dev.pem.pub
-ssh-keygen -t rsa -b 4096 -m PEM -C "zero2ai-dev" -f ~/.ssh/zero2ai-ec2-dev.pem
-chmod 400 ~/.ssh/zero2ai-ec2-dev.pem
-terraform apply -var-file=environments/dev.tfvars
-```
-
-The plan **replaces** the key pair and the servers, because AWS only adds a key to a server
-when it is first built. That's fine for these practice servers. In production, teams avoid
-rebuilding servers by putting the new public key on them with a configuration tool, or skip SSH
-keys entirely with **AWS Systems Manager Session Manager**.
-
----
-
-## Part 5: Build dev, check it, delete it
-
-```bash
-cd ../ec2
-```
-
-### Step 1: `terraform init` with the dev backend
-
-```bash
-terraform init -reconfigure \
-  -backend-config=environments/dev.tfbackend \
-  -backend-config="bucket=$(terraform -chdir=../backend output -raw state_bucket)"
-```
-
-- `-backend-config=environments/dev.tfbackend` reads the dev state file name and lock table.
-- `-backend-config="bucket=$(...)"` asks the backend stack for the bucket name and passes it in.
-- `-reconfigure` says "forget the previous environment's backend". You need it every time you
-  switch environments.
-
-(On Windows PowerShell, put the whole command on one line and remove the `\` characters.)
-
-**What you should see:** `Successfully configured the backend "s3"!` and
-`Terraform has been successfully initialized!`
-
-### Step 2: `terraform plan` with the dev settings
-
-```bash
-terraform plan -var-file=environments/dev.tfvars
-```
-
-**What you should see:** `Plan: 12 to add, 0 to change, 0 to destroy.` Look through the list:
-a VPC, internet gateway, two subnets, a route table and its two associations, a security group
-with its outbound rule and an SSH rule for your IP, a key pair made from your `.pem.pub` file,
-and **one** `aws_instance`. Notice there is no private key anywhere in the plan.
-
-Also look for the `ami` line on the instance. Terraform has already looked up the newest image.
-
-### Step 3: `terraform apply`
-
-```bash
-terraform apply -var-file=environments/dev.tfvars
-```
-
-Type **`yes`**. After about a minute:
+### UNDERSTAND IT
 
 ```text
-Outputs:
-
-ami_id       = "ami-0abc123..."
-ami_name     = "al2023-ami-2023.x.xxxxxxxx.x-kernel-6.x-x86_64"
-environment  = "dev"
-instance_ids = ["i-0abc..."]
-server_ips   = ["54.123.45.67"]
-ssh_allowed_cidrs    = ["198.51.100.7/32"]
-ssh_commands         = ["ssh -i /Users/you/.ssh/zero2ai-ec2-dev.pem ec2-user@54.123.45.67"]
-ssh_private_key_path = "/Users/you/.ssh/zero2ai-ec2-dev.pem"
-vpc_id       = "vpc-0abc..."
+stage-2-cloud-ready/modules/
+  network/     VPC, public + private subnets per AZ, NAT (none | single | per_az), flow logs
+  web-tier/    ALB, target group, launch template, Auto Scaling group, IAM role, security groups
 ```
 
-`ami_name` shows you exactly which image the lookup picked.
+Each module has **switches** (variables) so the same code serves dev and prod:
 
-**Check it in the Console** (region **N. Virginia**):
+| Switch | Dev | Prod (Stage 4) |
+|---|---|---|
+| `az_count` | 2 | 3 |
+| `nat_mode` | `none` (free) | `per_az` |
+| servers in | public subnets | private subnets |
+| `cpu_target_percent` | off | 50 |
+| `deletion_protection`, `flow_logs`, `detailed_monitoring` | off | on |
 
-1. **EC2 → Instances**: you see **zero2ai-ec2-dev-1**, **Running**. Click it, open the
-   **Tags** tab, and find `Environment = dev`, `ManagedBy = terraform`, and the other
-   `default_tags`.
-2. **VPC → Your VPCs**: you see **zero2ai-ec2-dev-vpc** with `10.10.0.0/16`.
-3. **S3 → your state bucket**: open `ec2/` → `dev/`. There's `terraform.tfstate`. That's
-   Terraform's record of what it just built, stored safely in the cloud.
+### BUILD IT
 
-**Log in.** Wait about a minute for the server to boot, then paste the command from
-`ssh_commands`:
+**1. Read `modules/network/main.tf`.** Find `cidrsubnet(var.cidr_block, 8, count.index)`. It
+carves `/24` slices out of the `/16`: public `10.80.0.0/24`, `10.80.1.0/24`; private
+`10.80.100.0/24`, `10.80.101.0/24`. Find `aws_default_security_group`: it locks the VPC's built-in
+group to no rules at all.
+
+**2. Read `modules/web-tier/main.tf`.** Find the firewall chain
+([ADR 0004](docs/adr/0004-chained-security-groups.md)):
+
+```hcl
+resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
+  referenced_security_group_id = aws_security_group.alb.id   # only the front door
+  from_port                    = 80
+}
+```
+
+Then find `health_check_type = "ELB"`: the ASG replaces a server when the load balancer says it
+failed `/health`, not just when the machine is off.
+
+**3. Read the tests** in `modules/*/tests/`. `prod_has_one_nat_per_az` proves three NAT gateways
+and three routes; `servers_only_trust_the_front_door` proves the firewall chain.
+
+**4. Run everything:**
 
 ```bash
-ssh -i ~/.ssh/zero2ai-ec2-dev.pem ec2-user@54.123.45.67
+make check
 ```
 
-Type `yes` the first time. You're now on your cloud server. Type `exit` to leave.
+**You do:** break the firewall chain. In `web-tier/main.tf`, replace
+`referenced_security_group_id = aws_security_group.alb.id` in `app_from_alb` with
+`cidr_ipv4 = "0.0.0.0/0"`. Run `make check`: the test fails. Put it back.
 
-### Step 4: `terraform destroy`
+### CHECK IT
 
-```bash
-terraform destroy -var-file=environments/dev.tfvars
-```
+**Green result:** `5 passed` and `4 passed`, then `Stage 2 checks: GREEN`.
 
-Type **`yes`**.
+### Stuck?
 
-**What you should see:** `Destroy complete! Resources: 10 destroyed.` (or 11–12 with SSH).
+| You see | Fix |
+|---|---|
+| `Error: Invalid function argument ... cidrsubnet` | Your `cidr_block` isn't a `/16`. Use something like `10.80.0.0/16`. |
+| `Servers in private subnets need a NAT gateway` | You set `app_in_private_subnets = true` with `nat_mode = "none"`. Pick `single` or `per_az`. |
 
-> Always pass the **same** `-var-file` to `plan`, `apply`, and `destroy`. The settings file and
-> the backend you initialized must be for the same environment.
+### REMEMBER IT
+
+*What's the difference between a firewall rule that allows an address range and one that allows a
+security group?*
 
 ---
 
-## Part 6: Build qa or prod: same code, different settings
+## Stage 3 — Ship it
 
-To switch environments, run `init` again with the other `.tfbackend` file, then use the matching
-`.tfvars` file. Here's prod:
+**Goal:** the network and front door in a real cloud, and the chaos test passing there.
 
-```bash
-terraform init -reconfigure \
-  -backend-config=environments/prod.tfbackend \
-  -backend-config="bucket=$(terraform -chdir=../backend output -raw state_bucket)"
+### BUILD IT (AWS, the main path)
 
-terraform plan -var-file=environments/prod.tfvars
-```
-
-**What you should see:** **two** `aws_instance` resources, `instance_type = "t3.small"`, and a
-VPC with `10.30.0.0/16`. You didn't change any code, only the settings file.
-
-If you want to build it, run `apply`, check that the two servers are in **different**
-Availability Zones (the **Availability Zone** column in EC2 → Instances), then **destroy it
-straight away**:
+You need Chapter 07's setup: `export AWS_PROFILE=zero2ai-tf` and its state bucket
+(`make state` in `chapter-07-terraform`, once).
 
 ```bash
-terraform apply   -var-file=environments/prod.tfvars
-terraform destroy -var-file=environments/prod.tfvars
+make ship CLOUD=aws
 ```
 
-qa works the same way with `qa.tfbackend` and `qa.tfvars`.
+1. Writes `backend.hcl` (state at `ch08/dev/terraform.tfstate` in the Chapter 07 bucket).
+2. Shows the plan. **Read it:** about 30 resources: the VPC, 4 subnets, route tables, the ALB, its
+   listener and target group, a launch template, the ASG, 2 security groups, 4 rules, an IAM role.
+   No `aws_nat_gateway` in dev. Type `yes`.
+3. Waits for the servers to boot and pass `/health` (up to 10 minutes*), then runs the smoke test
+   against the load balancer's address.
 
-> **See the lock in action.** Open a second terminal in the same folder and run `terraform
-> plan -var-file=environments/prod.tfvars` while the first terminal is waiting at an `apply`
-> prompt. The second terminal fails with `Error acquiring the state lock`. That's DynamoDB
-> keeping two people from changing prod at the same time.
+**Look around (we do it together):**
 
----
+- **VPC → Your VPCs**: `zero2ai-ch08-dev-vpc`. **Subnets**: four, in two AZs.
+- **EC2 → Load Balancers**: the ALB. **Target groups → Targets**: two *healthy* servers in two AZs.
+- **EC2 → Auto Scaling groups → zero2ai-ch08-dev-asg → Activity**: the two launches.
 
-## Part 7: Change the AMI with one variable
-
-Because the AMI search pattern is a variable, you can switch the operating system from the
-command line or a `.tfvars` file. No module changes needed.
-
-Preview **Ubuntu 24.04** for dev:
+**Then break it on purpose:**
 
 ```bash
-terraform init -reconfigure \
-  -backend-config=environments/dev.tfbackend \
-  -backend-config="bucket=$(terraform -chdir=../backend output -raw state_bucket)"
-
-terraform plan -var-file=environments/dev.tfvars \
-  -var='ami_name_filter=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*' \
-  -var='ami_owners=["099720109477"]'
+make chaos
 ```
 
-`099720109477` is Canonical's account (the company that makes Ubuntu). The plan shows a
-different `ami` ID. On Ubuntu the login user is `ubuntu` instead of `ec2-user`.
+It sends a request every 0.2 seconds for 2 minutes, and terminates a healthy server after 10
+seconds. **You should see** `failed: 0`. Then watch the replacement arrive in **Activity**
+(a few minutes*).
 
-To make the change permanent for one environment, put those two lines in its `.tfvars` file
-instead of passing `-var`.
+**You do:** scale by hand. Set `desired_capacity = 3` in `stage-3-ship/aws/dev.tfvars`, run
+`make ship CLOUD=aws`, and watch a third target join. Set it back to 2.
 
-> **Why might `plan` say a server "must be replaced"?** `most_recent = true` always picks the
-> newest image. When AWS publishes a patched image, the lookup returns a new ID, and Terraform
-> wants to rebuild the server with it. That's normal. In prod, teams often pin a more specific
-> pattern (see the commented line in `prod.tfvars`) so it only changes when they choose.
-
----
-
-## Part 8: Clean up
-
-**After every session**, destroy each environment you built. For each one (dev shown):
+**Clean up:**
 
 ```bash
-cd chapter-08-cloud/terraform/ec2
-terraform init -reconfigure \
-  -backend-config=environments/dev.tfbackend \
-  -backend-config="bucket=$(terraform -chdir=../backend output -raw state_bucket)"
-terraform destroy -var-file=environments/dev.tfvars
+make down CLOUD=aws ENV=dev
 ```
 
-If an environment was already destroyed, Terraform says `0 destroyed`. That's fine.
+### BUILD IT (Azure alternative)
 
-**Chapter 10 doesn't need this backend**: it creates its own (`zero2ai-eks-tfstate-<account>`).
-
-**When you're completely done with this chapter**, destroy the backend **last**. Destroy
-every environment first, because destroying the bucket deletes every state file in it:
+`stage-3-ship/azure`: a Virtual Network, a Standard Load Balancer with an `/health` probe, and a
+Virtual Machine Scale Set over two zones with automatic instance repair.
 
 ```bash
-cd ../backend
-terraform destroy
+az login
+make ship CLOUD=azure
+make down CLOUD=azure
 ```
 
----
+### BUILD IT (Google Cloud alternative)
 
-## How Chapter 10 reuses this
+`stage-3-ship/gcp`: a custom VPC, Cloud NAT, a regional managed instance group with autohealing,
+and a global Application Load Balancer protected by a Cloud Armor allow list (your IP only).
 
-Chapter 10 is **self-contained**: you can start there without building anything here. It
-copies this chapter's layout into `chapter-10-kubernetes/terraform/`:
-
-```text
-chapter-10-kubernetes/terraform/
-├── backend/          # its OWN bucket + lock table (zero2ai-eks-tfstate-..., zero2ai-eks-terraform-locks)
-├── modules/
-│   ├── vpc/          # a copy of this chapter's VPC brick (+ optional private subnets & NAT)
-│   ├── eks/          # cluster, node group, core add-ons, admin access
-│   ├── ecr/          # image registries
-│   └── pod-identity-role/   # AWS permissions for one pod, no access keys
-├── eks/              # stack: environments/dev|qa|prod
-└── eks-addons/       # Helm-installed add-ons + the platform ALB: environments/dev|qa|prod
+```bash
+gcloud services enable compute.googleapis.com
+make ship CLOUD=gcp
+make down CLOUD=gcp
 ```
 
-- **Same ideas:** a locked S3 backend, small reusable modules, and `dev`, `qa`, `prod`
-  `.tfvars` and `.tfbackend` files with the same `init -reconfigure` → `plan` → `apply` →
-  `destroy` routine.
-- **No clashes:** separate state bucket, and names include the stack (`zero2ai-ec2-dev-...` vs
-  `zero2ai-eks-dev-...`), so both chapters can exist in one account.
+### Swap table
 
-The whole cloud track (Chapters 10–18) is explained in [chapter-10-kubernetes/PLATFORM.md](../chapter-10-kubernetes/PLATFORM.md).
+| Idea | AWS (main) | Azure | Google Cloud |
+|---|---|---|---|
+| Private network | VPC + subnets per AZ | VNet + subnet (zone-redundant) | VPC (custom mode) + regional subnet |
+| Front door | Application Load Balancer | Standard Load Balancer (+ App Gateway for layer 7) | Global external Application LB |
+| "Only my IP" | ALB security group | NSG on the subnet | Cloud Armor policy |
+| Tellers that replace themselves | Auto Scaling group + ELB health check | VM Scale Set + automatic instance repair | Regional MIG + autohealing |
+| One-way door out | NAT gateway | LB outbound rule / NAT Gateway | Cloud NAT |
+| Rolling replacement | Instance refresh | Rolling upgrade policy | MIG update policy |
 
----
+### CHECK IT
 
-## Try it yourself (mini challenges)
+**Green result:** two `PASS` lines from the load balancer and `failed: 0` from `make chaos`.
 
-Destroy anything you build before moving on.
+### Stuck?
 
-- **Trace a blank.** `modules/ec2/main.tf` uses `var.instance_type`. Find where the module
-  lists that blank, where `ec2/main.tf` passes it in, and where `prod.tfvars` fills it in.
-- **Scale dev.** In `dev.tfvars`, change `instance_count = 1` to `2`. Run `plan`. How many
-  servers does it add? Which subnets do they go in? (Hint: look at the `%` in
-  `modules/ec2/main.tf`.)
-- **Try ARM.** Plan dev with `-var='ami_name_filter=al2023-ami-2023.*-arm64'` and
-  `-var='instance_type=t4g.micro'`. Why must the instance type change too? What happens if you
-  change only the AMI?
-- **Find the state files.** After building dev and then prod, open your bucket in the S3
-  Console. How many state files are there, and in which folders? Click **Show versions**. Why
-  are there several versions of each?
-- **Think it through.** Why is it dangerous to give dev and prod the same `key` in their
-  `.tfbackend` files? What would happen on the next `apply`?
+| You see | Fix |
+|---|---|
+| `FAIL: .../health did not answer in 600s` | **Target groups → Targets**: if *unhealthy*, read the bootstrap log through Session Manager ([runbook](docs/runbook.md)). |
+| `make chaos` shows a few failures | One or two can happen while the ALB notices (health check every 15s). More than that: check both targets were *healthy* before you started. |
+
+### REMEMBER IT
+
+*In dev, the servers have public IPs. Why can't anyone on the internet reach them?*
 
 ---
 
-## If something breaks
+## Stage 4 — Harden it
 
-- **`AccessDenied` on `s3:CreateBucket` or `dynamodb:CreateTable`**: Your IAM user is missing the
-  permissions from Part 1. Check that `AmazonS3FullAccess` and `AmazonDynamoDBFullAccess` are
-  attached to `terraform-student`.
-- **`BucketAlreadyExists`**: Someone else in the world already has that bucket name. That's
-  unlikely, since the name includes your account number. If it happens, change `project_name`
-  in `backend/variables.tf`, **and** change `dynamodb_table` in every `.tfbackend` file to match
-  (`<project_name>-terraform-locks`).
-- **`No outputs found` when running `init` in `ec2/`**: The backend hasn't been created, or its
-  state file was deleted. Go to `terraform/backend` and run `terraform apply`.
-- **`Backend configuration changed`** or **`Backend initialization required`**: You switched
-  environments without `-reconfigure`. Run the full `init -reconfigure ...` command again.
-- **`Error acquiring the state lock`**: Someone (or another terminal) is running Terraform on the
-  same environment. Wait for it to finish. If a run crashed and left the lock behind, run
-  `terraform force-unlock <LOCK_ID>` with the ID shown in the error. Only do this when you're
-  sure nothing else is running.
-- **A warning that `dynamodb_table` is deprecated**: Newer Terraform versions (1.11+) can lock
-  with S3 alone (`use_lockfile = true`). It's only a warning: DynamoDB locking still works, and
-  it's what most existing teams use today.
-- **`Your query returned no results`** on `data.aws_ami.selected`: No AMI matches your
-  `ami_name_filter` and `ami_owners`. Check the pattern for typos, and make sure the owner
-  matches the image (`amazon` for Amazon Linux, `099720109477` for Ubuntu).
-- **`The architecture 'arm64' of the specified instance type does not match`** (or the other
-  way round): The AMI and instance type are for different chip types. `x86_64` images need
-  `t3.*`; `arm64` images need `t4g.*`.
-- **`environment must be one of: dev, qa, prod`**: You forgot `-var-file=...` or used a name
-  that isn't allowed.
-- **SSH times out**: Your IP changed since the last `apply`, or you're on a VPN. Run `apply`
-  again so the rule picks up your current IP, and compare `ssh_allowed_cidrs` with
-  `curl https://checkip.amazonaws.com`.
-- **`Could not look up your public IP`**: Terraform couldn't reach checkip.amazonaws.com. Set
-  `allow_my_ip = false` and put your IP in `allowed_ssh_cidrs` by hand.
-- **`SSH key not found`** (during `plan`): The `.pem` or `.pem.pub` file for this environment
-  doesn't exist at `ssh_private_key_path`. Run the `ssh-keygen` command from Part 4.
-- **`Permission denied (publickey)`**: Use the user that matches the image (`ec2-user` for Amazon
-  Linux, `ubuntu` for Ubuntu), and point `-i` at the `.pem` file from `ssh_private_key_path`.
-  If you made a new key after the server was built, see "Rotating a key" in Part 4.
-- **`UNPROTECTED PRIVATE KEY FILE`**: The `.pem` file's permissions were changed. Run
-  `chmod 400 ~/.ssh/zero2ai-ec2-dev.pem`.
-- **You can't see your resources in the Console**: Switch the region (top-right corner) to
-  **US East (N. Virginia)**.
+**Goal:** the version a company would run: three AZs, servers out of reach, automatic scaling,
+and alarms that tell you before customers do.
+
+### UNDERSTAND IT
+
+`stage-4-harden/prod.tfvars` flips the switches, and `stage-4-harden/modules/alarms` adds the
+watching. Same Stage 3 stack.
+
+| Quality | What changes | Where |
+|---|---|---|
+| **Highly available** | 3 AZs; one NAT per AZ; at least 3 servers (one per AZ) | `prod.tfvars` |
+| **Reliable** | Autoscaling keeps CPU near 50% (3 to 6 servers); rolling instance refresh keeps half healthy during changes | `cpu_target_percent`, `instance_refresh` |
+| **Secure** | Servers in private subnets with no public IP; flow logs of rejected connections; deletion protection on the ALB; HTTPS with TLS 1.2+/1.3 when you add a certificate | `prod.tfvars`, `network`, `web-tier` |
+| **Observable** | Alarms on 5xx errors, p95 latency, and healthy server count, each linking to the [runbook](docs/runbook.md) | `alarms` module |
+| **Cost-efficient** | Budget on `Chapter=08`; `nat_mode = "single"` documented as the cheaper trade-off | `alarms`, [ADR 0002](docs/adr/0002-nat-gateway-trade-off.md) |
+
+### BUILD IT
+
+```bash
+export TF_VAR_alert_email="you@example.com"
+make harden
+```
+
+1. Confirm the SNS email subscription. While the first servers are still booting (up to 10
+   minutes*), *healthy-hosts-low* may fire once and then clear. That's expected on a brand-new stack.
+2. **Outputs:** `azs` lists three zones; `nat_gateway_count = 3`; three `alarm_names`.
+3. **EC2 → Instances:** the prod servers have **no public IPv4 address**.
+4. Run the chaos test against prod:
+
+   ```bash
+   make chaos ENV=prod
+   ```
+
+   With three servers across three AZs, losing one leaves two. **You should see** `failed: 0`,
+   and the *healthy-hosts-low* alarm may fire and clear on its own as the ASG replaces the server.
+   That's the alarm doing its job.
+
+**You do: HTTPS (optional, needs a domain you own).** Request a public certificate in
+**Certificate Manager** for e.g. `api.example.com`, validate it with DNS, put its ARN in
+`certificate_arn` in `prod.tfvars`, and `make harden`. HTTP now redirects to HTTPS. Point a DNS
+record at the ALB's name.
+
+**Azure and Google Cloud hardening:** `zones = ["1","2","3"]` and more `instances` in Azure (add a
+NAT Gateway and autoscale settings with `azurerm_monitor_autoscale_setting`); in Google Cloud, a
+`google_compute_region_autoscaler` on the MIG, a managed SSL certificate on an HTTPS proxy, and
+Cloud Monitoring alert policies on `loadbalancing.googleapis.com/https/request_count` by response code.
+
+### CHECK IT
+
+**Green result:** three AZs, no public IPs on prod servers, `failed: 0` from `make chaos ENV=prod`,
+and three alarms back in **OK**.
+
+### Clean up (always)
+
+```bash
+make down CLOUD=aws ENV=prod     # turns off deletion protection first
+make down CLOUD=aws ENV=dev
+```
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `DeletionProtection is enabled` on destroy | Use `make down ENV=prod`: it switches protection off first. |
+| Prod servers never get healthy | Private servers need the NAT to download the app. Check `nat_gateway_count` is above 0 and **VPC → NAT gateways** shows *Available*. |
+
+### REMEMBER IT
+
+*Which costs more in prod: the servers or the NAT gateways? What do you give up by using one NAT?*
 
 ---
+
+## Try it yourself
+
+1. **Two kinds of 5xx.** Stop the container on every server (SSM: `sudo docker stop fraud-api`).
+   Which metric rises: `HTTPCode_Target_5XX_Count` or `HTTPCode_ELB_5XX_Count`? Why?
+2. **Single NAT.** Set `nat_mode = "single"` in `prod.tfvars`. What does `terraform plan` remove?
+   What's the monthly saving in [docs/cost.md](docs/cost.md)?
+3. **Count the IPs.** How many public IPv4 addresses does dev use? (Hint: servers and the ALB.)
 
 ## What you just learned
 
-- **Modules** let you write infrastructure once and reuse it. Outputs from one module can feed
-  inputs of another.
-- A **remote backend** keeps Terraform's **state** in an **S3 bucket**: versioned, encrypted,
-  private, and shared.
-- A **DynamoDB lock table** stops two runs from changing the same environment at the same time.
-- **dev, qa, and prod** can share one codebase. Only the `.tfvars` (settings) and `.tfbackend`
-  (state location) files differ.
-- `terraform init -reconfigure -backend-config=...` switches which environment you're working on.
-- The **AMI is chosen dynamically** with a `data "aws_ami"` lookup driven by variables in
-  `variables.tf`, so changing the operating system is a settings change, not a code change.
-- `default_tags` label every resource with its environment and owner automatically.
-- And as always: **`terraform destroy`** each environment when you're done.
+- Your own **VPC** with **public and private subnets** across **Availability Zones**.
+- **NAT** as a one-way door, and its cost trade-off.
+- A **load balancer** that only sends traffic to servers passing **health checks**.
+- An **Auto Scaling group** that replaces sick servers and scales with load.
+- **Chained security groups**: the internet → the front door → the servers, nothing else.
+- Chaos testing: break it on purpose and measure that users didn't notice.
+
+**Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) ·
+[cost](docs/cost.md)
 
 ## Where to next
 
-[Chapter 09 — A robot helper that checks your work (CI/CD)](../chapter-09-cicd). You'll get
-a free robot helper to check your code every time you save it to GitHub. Later, in
-[Chapter 10](../chapter-10-kubernetes), you'll come back to this Terraform layout.
+[Chapter 09 — The Robot Inspector](../chapter-09-cicd): a robot that tests, scans, signs, and
+publishes every change, so your servers pull a checked image instead of building their own.

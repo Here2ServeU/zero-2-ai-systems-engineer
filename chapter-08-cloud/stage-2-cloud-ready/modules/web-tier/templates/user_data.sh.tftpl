@@ -1,0 +1,33 @@
+#!/bin/bash
+# First-boot script for every server the Auto Scaling group starts.
+# Log: /var/log/zero2ai-bootstrap.log  (read it through SSM if a server stays unhealthy)
+set -euxo pipefail
+exec > >(tee -a /var/log/zero2ai-bootstrap.log) 2>&1
+
+dnf install -y docker git
+systemctl enable --now docker
+
+%{ if image_uri != "" ~}
+# Chapter 09 path: pull a ready-made, scanned image from the registry (ECR).
+TOKEN=$(curl -sX PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+REGION=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/region)
+REGISTRY="$(echo "${image_uri}" | cut -d/ -f1)"
+aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+docker pull "${image_uri}"
+IMAGE="${image_uri}"
+%{ else ~}
+# Chapter 07/08 path: build the image from a pinned version of the course repo.
+rm -rf /opt/zero2ai
+git clone --depth 1 --branch "${repo_ref}" "${repo_url}" /opt/zero2ai
+docker build -t zero2ai-fraud-api:local "/opt/zero2ai/${app_dir}"
+IMAGE="zero2ai-fraud-api:local"
+%{ endif ~}
+
+docker rm -f fraud-api 2>/dev/null || true
+docker run -d --name fraud-api --restart always \
+  -p 80:${container_port} \
+  -e APP_VERSION="${app_version}" \
+  --log-opt max-size=10m --log-opt max-file=3 \
+  "$IMAGE"
+
+echo "zero2ai bootstrap finished"

@@ -1,4 +1,4 @@
-# Checks the cloud track (Chapters 10-18) on every push and pull request:
+# Checks the cloud track (Chapters 10-18; Chapters 07-09 are checked by ch09-ci.yml) on every push and pull request:
 # Terraform formatting + validation, Helm chart renders for every chapter,
 # shell script syntax, and Python syntax. No AWS account or cluster needed.
 name: Cloud track checks
@@ -6,9 +6,9 @@ name: Cloud track checks
 on:
   push:
     branches: [main]
-    paths: ['chapter-08-cloud/terraform/**', 'chapter-1*/**', 'chapter-06-docker/**', '.github/workflows/cloud-track-validate.yml']
+    paths: ['chapter-1*/**', 'chapter-06-docker/**', '.github/workflows/cloud-track-validate.yml']
   pull_request:
-    paths: ['chapter-08-cloud/terraform/**', 'chapter-1*/**', 'chapter-06-docker/**', '.github/workflows/cloud-track-validate.yml']
+    paths: ['chapter-1*/**', 'chapter-06-docker/**', '.github/workflows/cloud-track-validate.yml']
 
 jobs:
   terraform:
@@ -18,12 +18,10 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
       - name: terraform fmt
         run: |
-          terraform fmt -check -recursive -diff chapter-08-cloud/terraform
           terraform fmt -check -recursive -diff chapter-10-kubernetes/terraform
       - name: terraform validate (every stack)
         run: |
-          for stack in chapter-08-cloud/terraform/ec2 chapter-08-cloud/terraform/backend \
-                       chapter-10-kubernetes/terraform/eks chapter-10-kubernetes/terraform/eks-addons \
+          for stack in chapter-10-kubernetes/terraform/eks chapter-10-kubernetes/terraform/eks-addons \
                        chapter-10-kubernetes/terraform/backend; do
             echo "::group::$stack"
             terraform -chdir=$stack init -backend=false -input=false
