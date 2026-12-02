@@ -1,0 +1,35 @@
+# Stage 4: MLflow that survives restarts and can run two copies.
+# Runs + registry: PostgreSQL on Amazon RDS (stage-4-harden/terraform). The
+# connection string, password included, lives in Secrets Manager; External
+# Secrets copies it into a Kubernetes Secret, which becomes an env var.
+replicaCount: 2
+
+env:
+  MLFLOW_BACKEND_STORE_URI: null   # null = remove the SQLite setting; the secret below provides it
+
+externalSecret:
+  enabled: true
+  remoteKey: zero2ai/dev/mlflow-db   # cloud.sh sets zero2ai/<env>/mlflow-db
+  keys: ["MLFLOW_BACKEND_STORE_URI"]
+  refreshInterval: 1h
+
+pdb:
+  enabled: true
+  minAvailable: 1
+topologySpread:
+  enabled: true
+
+# Only pods in this namespace (the retrain job) may call MLflow.
+networkPolicy:
+  enabled: true
+
+prometheusRule:
+  enabled: true
+  rules:
+    - alert: MlflowDown
+      expr: sum(kube_deployment_status_replicas_available{namespace="zero2ai", deployment="mlflow"}) < 1
+      for: 5m
+      labels: {severity: critical}
+      annotations:
+        summary: "MLflow is down: retraining can't record runs or read the champion"
+        runbook: "chapter-13-retraining/docs/runbook.md#mlflowdown"

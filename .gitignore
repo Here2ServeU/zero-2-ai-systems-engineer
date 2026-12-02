@@ -28,3 +28,4 @@ chapter-09-cicd/.venv/
 .ruff_cache/
 chapter-11-monitoring/.venv/
 chapter-12-aiops/.venv/
+chapter-13-retraining/.venv/

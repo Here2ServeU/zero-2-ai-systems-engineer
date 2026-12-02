@@ -1,0 +1,8 @@
+# The retraining job. mlflow-skinny = the MLflow client without the server and UI
+# (the server runs in its own image: ../mlflow-server). skops saves models safely.
+mlflow-skinny==3.18.0
+skops==0.16.0
+scikit-learn==1.9.1
+pandas==3.1.2
+numpy==2.5.5
+scipy==1.18.1

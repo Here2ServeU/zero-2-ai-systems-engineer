@@ -1,590 +1,441 @@
-# Chapter 13 — Notice when the world changes (Drift & retraining)
+# Chapter 13 — The Weather Station: notice when the world changes, retrain safely
 
-> Matches Chapter 13 in the book.
+> Matches **Chapter 13** in the book. Block **7 of 12** on the [course map](../COURSE_MAP.md).
+> Milestone tag: `v0.13.0`. Retrains the fraud model from [Chapter 09](../chapter-09-cicd) and runs
+> on the [Chapter 10](../chapter-10-kubernetes) platform.
 
-**Labels:** Phase 1 runs free on your laptop · Phases 2 and 3 need an account that may cost money · Needs the internet (Phases 2 and 3)
+| Stage | Label |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Runs free on your laptop** |
+| 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
+| 4. Harden it | **Needs an account that may cost money** (+ a small database) |
 
 ---
+
+## The finished thing
+
+Fraudsters changed tactics: instead of big purchases at 3 a.m., they now test stolen cards with
+tiny daytime purchases at busy shops. The old model catches **16%** of them. The weather station
+notices that the data changed, trains a new model on recent transactions, checks it against the
+old one **on the same rows**, and promotes it only because it passes every gate.
+
+```text
+$ make storm
+{
+  "trigger": "drift",
+  "drifted_features": ["merch_txn_ct"],
+  "champion":   {"recall": 0.1628, "precision": 0.875,  "f1": 0.2745},
+  "challenger": {"recall": 0.8837, "precision": 0.9048, "f1": 0.8941},
+  "gates": {"enough_rows": true, "labels_look_sane": true, "no_missing_values": true,
+            "recall_floor": true, "precision_floor": true, "beats_champion": true},
+  "version": "2", "decision": "promoted", "alias": "champion", "previous": "1"
+}
+```
+
+```text
+THE FRAUD-CHECK BANK                     blocks built: 7 of 12
+  [07] [08] [09] [10] [11] [12] ......... built
+  [13 Weather station]  <-- you are here (lit)
+  [14 Test kitchen] ..................... next
+```
 
 ## The big idea (in plain words)
 
-A **model** (the pattern-spotter you trained back in Chapter 03) learns from examples it sees
-*today*. But the world keeps moving. Prices go up. People's habits change. Yesterday's "normal"
-slowly becomes today's "unusual."
+A model is a snapshot of the world on the day it was trained. The world keeps moving: prices
+rise, shops get busier, fraudsters learn. Nothing crashes, no alarm rings; the model just quietly
+gets worse. That's **drift**.
 
-When the world changes so much that the model's old lessons stop fitting, we call it **drift**,
-like a **paper map going out of date**. The roads on the map were correct once, but new roads
-got built and old ones closed, so the map now leads you astray. The map didn't get *worse*; the
-world moved on without it.
+A good **weather station**:
 
-The fix is **retraining**: teaching the model again on **fresh examples**, the same way you'd
-buy an updated map. But a new map could have mistakes too, so we **quiz** every new model
-before we trust it.
+1. **watches** the incoming data every week and compares it with what the model learned (PSI);
+2. when the weather changed, **trains a challenger** on recent labelled transactions;
+3. **races** the challenger against today's champion on the same new rows;
+4. **promotes** it only through a checklist of gates, and **records everything** (which data, which
+   code, which numbers) so anyone can see why;
+5. keeps **one-command rollback**, and in Stage 4 waits for a human to sign off.
 
-## The platform you are building
-
-In this chapter you build an **MLOps continuous-training platform**: a system that keeps
-checking whether the world has drifted, retrains the model on a schedule, quizzes the new model,
-and keeps every approved model on a numbered shelf called a **model registry**. Companies that
-use AI for money decisions (banks, shops, insurers, delivery apps) pay for this because a model
-that quietly goes stale can lose millions before anyone notices. The people who build these
-platforms are called **MLOps Engineers**, **ML Platform Engineers** and **Machine Learning
-Engineers**.
-
-## How this builds on Chapter 12
-
-In Chapters 11 and 12 you taught the platform to watch an app's health numbers and react when
-they looked wrong. This chapter watches something different: **the data itself**. An app can be
-perfectly healthy (fast, no errors) and still give bad answers, because its model is out of
-date.
-
-What carries over:
-
-- **Chapter 04's MLflow:** the same "tidy notebook" for experiments, now also used as a
-  **registry** of approved models.
-- **Chapter 09's GitHub Actions:** this folder's [`retrain.yml`](retrain.yml) is a workflow that
-  would run retraining every Monday at 2 a.m. The cloud track uses the same schedule.
-- **Chapter 12's scheduled job idea:** in the cloud, retraining runs as a Kubernetes **CronJob**
-  (a task on a timetable), from the same shared Helm chart Chapter 12's guard uses.
-- **Chapter 11's alert rules:** in Phase 3, Prometheus warns a human when a new model fails its
-  quiz.
-- **Chapter 10's platform:** the EKS cluster, the shared Helm chart, and two things its
-  Terraform made just for this chapter: an **S3 bucket** for model files, and **Pod Identity**
-  permissions for the `mlflow` and `retrain` service accounts (no AWS keys anywhere).
-
-What is new:
-
-- A **drift detector** that compares old data with new data, using math.
-- A **quality gate**: a new model is only kept if it catches enough fraud.
-- A **model registry** with numbered versions (`FraudDetectionModel` v1, v2, ...).
+That loop is **MLOps** (continuous training). The model code is the small part; the gates, the
+registry and the records are what make it safe at a bank.
 
 ```text
-Your platform so far
-
-  Chapter 10 (platform)        Chapters 11-12 (watch + act)    Chapter 13 (new: keep models fresh)
-  +-------------------------+  +--------------------------+    +-------------------------------+
-  | EKS cluster, Helm chart |  | metrics, alert rules     |    | drift check                   |
-  | Prometheus, ALB         |  | a guard on a schedule    |    |   -> retrain                  |
-  | S3 bucket for MLflow  <-|--|--------------------------|----|   -> quiz (recall >= 0.70)    |
-  | Pod Identity roles      |  +--------------------------+    |   -> MLflow model registry    |
-  +-------------------------+                                  +-------------------------------+
+ last week's transactions ──▶ drift check (PSI per feature vs the champion's training data)
+                                   │ stable → "no_drift", done
+                                   ▼ drifted
+                        train challenger on recent data
+                                   ▼
+          gates: rows? labels sane? no holes? recall ≥ 0.70? precision ≥ 0.30? ≥ champion?
+               │ any no → "rejected" (exit 2, alert), champion keeps serving
+               ▼ all yes
+        register v(n) with lineage ──▶ auto: alias champion   |   Stage 4: alias candidate → human approves
 ```
 
-## Your three phases
+## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
 
-| Phase | Where it runs | What you do | Cost |
-|---|---|---|---|
-| **Phase 1 — Build it on your laptop** (this page) | Your computer | Write the drift detector and the retraining helper, look inside the model registry, then pack it all in a container | Free |
-| **Phase 2 — Promote it to the cloud** ([cloud/README.md](cloud/README.md)) | AWS EKS | **2A:** run the laptop routine once as a Job. **2B:** a shared MLflow server plus retraining every Monday, with Helm | Costs money while the platform runs. Destroy it when done. |
-| **Phase 3 — Run it like a Fortune 500 company** ([cloud/PRODUCTION.md](cloud/PRODUCTION.md)) | AWS EKS | Model files in S3 with no keys, automatic rollback, alerts when a model is rejected, a runbook | Costs money while the platform runs. Destroy it when done. |
-
-You can stop after Phase 1 and still have learned the whole idea.
-
-## New words
-
-Look up anything else in the [GLOSSARY](../GLOSSARY.md).
-
-- **Drift** — When the real world slowly changes so your model's old training no longer fits.
-- **Baseline** — The "old normal" data the model learned from. We compare new data against it.
-- **KS-test** — A math test that checks whether two piles of numbers look different.
-- **p-value** — A number from 0 to 1 that the test gives back. A *tiny* p-value means "these two
-  piles really are different."
-- **Retraining** — Teaching the model again on fresh data when drift shows up.
-- **Recall** — Out of all the real fraud, how much the model caught. (Higher is better.)
-- **Quality gate** — A pass/fail line a new model must clear before it is kept.
-- **MLflow** — A tool that keeps a tidy notebook of every experiment and model.
-- **Model registry** — MLflow's shelf of *approved* models, each with a version number.
-- **Exit code** — A number a program leaves behind when it ends: `0` means "all good", anything
-  else means "something failed".
-
-## What you will build
-
-- `drift_detector.py` — compares a **baseline** (old, normal data) with **current** (fresh)
-  data and prints whether drift was detected.
-- `retrain_pipeline.py` — retrains a model on fresh data, scores it on **recall**, and only
-  registers ("promotes") it if recall clears a quality line. Otherwise it rejects it and exits
-  with a failure code, so an automatic build system would stop.
-- A **container** that runs both, the same way the cloud will run them.
+- **Data drift**: the inputs today look different from the inputs the model learned from.
+- **PSI (Population Stability Index)**: one number for "how much did this feature's distribution
+  move?" Under 0.1 stable, 0.1–0.2 watch, 0.2+ drifted.
+- **Continuous training**: retraining on a schedule or trigger, by a pipeline, not by hand.
+- **Champion / challenger**: the model serving today / the new one trying to replace it.
+- **Model registry**: the list of every model version, with labels saying which one serves.
+- **Alias**: a movable label on a version (`champion`, `candidate`, `previous`).
+- **Promotion gate**: one check a model must pass before it's promoted.
+- **Lineage**: the record of which data and which code produced a model.
+- **Recall / precision**: of the real frauds, how many we caught / of our alarms, how many were real.
 
 ---
 
-## Phase 1 — Build it on your laptop
+## Stage 1 — Build it locally
 
-Everything in Phase 1 is free and runs on your own computer.
+**Goal:** the whole loop on your laptop: a real MLflow server with a PostgreSQL registry, and a
+job that sees a calm week, a stormy week, and an impossible bar. Free.
 
-**You need:** Python 3.11, 3.12 or 3.13 (check with `python3 --version`), and for the last step,
-Docker Desktop (from Chapter 06).
-
-### Step 1 — Make a practice folder and go into it
-
-In your **terminal**, type these one at a time:
-
-```bash
-mkdir my-retraining
-cd my-retraining
-```
-
-- `mkdir my-retraining` makes a new, empty **folder** for your own practice files.
-- `cd my-retraining` moves you *into* it.
-
-**What you should see:** no message at all. That's normal; silence means it worked.
-
-> This repo's `chapter-13-retraining` folder already has finished copies of every file. Typing
-> them yourself in a practice folder is how you really learn them. If you get stuck, compare
-> with the finished copies.
-
-### Step 2 — Make a clean toolbox (virtual environment)
-
-A **virtual environment** is a clean, private toolbox just for this project. Run this from your
-`my-retraining` folder:
-
-```bash
-python3 -m venv venv && source venv/bin/activate
-```
-
-**What you should see:** your terminal line now starts with `(venv)`.
-
-> **Windows note:** if `source venv/bin/activate` doesn't work, use
-> `venv\Scripts\activate` instead. On Windows, type `python` wherever this page says `python3`.
-
-### Step 3 — Install the helpers
-
-From your `my-retraining` folder, with `(venv)` showing:
-
-```bash
-pip install scikit-learn pandas numpy scipy mlflow==2.22.0
-```
-
-- `pip` **installs** helpers into your toolbox.
-- `scikit-learn` builds and trains the model. `pandas` and `numpy` handle the data. `scipy` does
-  the drift math. `mlflow` keeps the tidy notebook of results.
-- `mlflow==2.22.0` asks for one exact version of MLflow. The newest MLflow (version 3) changed
-  how it saves models, and the book's code stops with an error on it. Version 2.22.0 is the one
-  this chapter was tested with, and it is the same version the container and the cloud use.
-
-**What you should see:** lines ending with `Successfully installed ...`. This one installs a few
-big helpers, so it may take a minute or two. That's normal.
-
-### Step 4 — Write the drift detector
-
-In your `my-retraining` folder, make a new file called **`drift_detector.py`** and type this in:
-
-```python
-# drift_detector.py
-import numpy as np
-from scipy import stats
-
-def detect_drift(baseline, current, threshold=0.05):
-    stat, pvalue = stats.ks_2samp(baseline, current)
-    drift_detected = pvalue < threshold
-    return {
-        'drift_detected': drift_detected,
-        'ks_statistic': round(stat, 4),
-        'p_value': round(pvalue, 4),
-        'interpretation': (
-            'DRIFT DETECTED: retrain required'
-            if drift_detected else
-            'No significant drift'
-        )
-    }
-
-# Simulate: baseline vs new data
-baseline = np.random.normal(200, 50, 1000)
-new_data = np.random.normal(300, 70, 500)
-result   = detect_drift(baseline, new_data)
-print(result)
-```
-
-**What the key lines say, in plain words:**
-
-- `detect_drift(baseline, current, ...)` — Take two piles of numbers: the **baseline** (the old,
-  normal data the model learned from) and the **current** (fresh data coming in now).
-- `stats.ks_2samp(...)` — Run a **KS-test**. This is a math way to check if two piles of numbers
-  look different. Picture laying two stacks of cards side by side to see if they match.
-- `pvalue` — The test gives back a **p-value**, a number between 0 and 1. A *tiny* p-value means
-  "these two piles are really different."
-- `pvalue < threshold` — The **threshold** (the pass/fail line) is `0.05`. If the p-value is
-  smaller than 0.05, that's drift, so it returns `'DRIFT DETECTED: retrain required'`. Otherwise
-  `'No significant drift'`.
-- `baseline = np.random.normal(200, 50, 1000)` — Make 1000 pretend old payment amounts centered
-  around **200**.
-- `new_data = np.random.normal(300, 70, 500)` — Make 500 pretend new amounts centered around
-  **300**. Because 200 and 300 are clearly different, the test *should* flag drift.
-
-Run it from your `my-retraining` folder:
-
-```bash
-python drift_detector.py
-```
-
-(On Mac/Linux you can also type `python3`.)
-
-**What you should see:** a single line like:
-
-```
-{'drift_detected': np.True_, 'ks_statistic': np.float64(0.608), 'p_value': np.float64(0.0), 'interpretation': 'DRIFT DETECTED: retrain required'}
-```
-
-- `np.True_` is simply numpy's way of writing `True`, and `np.float64(0.608)` is numpy's way of
-  writing the number `0.608`. (numpy is the number helper doing the math.)
-- `drift_detected` is true: the detector noticed the world moved.
-- The exact `ks_statistic` wiggles a little each run, because the data is randomly generated.
-  That's fine. What matters is the true/false answer.
-
-### Step 5 — Write the retraining helper
-
-When drift shows up, we retrain. But we don't blindly trust the new model. We *test* it first.
-In the same folder, make a new file called **`retrain_pipeline.py`**:
-
-```python
-# retrain_pipeline.py
-import pandas as pd, numpy as np, mlflow
-import mlflow.sklearn
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import recall_score, f1_score
-
-RECALL_THRESHOLD = 0.70
-
-def retrain_and_validate():
-    np.random.seed(99)
-    n = 2000
-    amounts = np.random.exponential(220, n)
-    times = np.random.uniform(0, 24, n)
-    fraud = ((amounts>650)&(times<5)).astype(int)
-    df = pd.DataFrame({
-        'amount':amounts.round(2),
-        'time':times.round(2),
-        'is_fraud':fraud})
-    X = df[['amount','time']]
-    y = df['is_fraud']
-    X_tr,X_te,y_tr,y_te = train_test_split(
-        X,y,test_size=0.2,random_state=42)
-
-    mlflow.set_experiment('fraud-auto-retrain')
-    with mlflow.start_run() as run:
-        clf = DecisionTreeClassifier(
-            max_depth=6, random_state=42)
-        clf.fit(X_tr, y_tr)
-        y_pred = clf.predict(X_te)
-        recall = recall_score(
-            y_te, y_pred, zero_division=0)
-        f1 = f1_score(
-            y_te, y_pred, zero_division=0)
-        mlflow.log_metric('recall', recall)
-        mlflow.log_metric('f1', f1)
-        mlflow.sklearn.log_model(clf,'model')
-
-        if recall >= RECALL_THRESHOLD:
-            uri = f'runs:/{run.info.run_id}/model'
-            mlflow.register_model(
-                uri, 'FraudDetectionModel')
-            print(f'PROMOTED: recall={recall:.3f}')
-            return True
-        else:
-            print(f'REJECTED: recall={recall:.3f}')
-            print(f'Required: {RECALL_THRESHOLD}')
-            return False
-
-success = retrain_and_validate()
-exit(0 if success else 1)
-```
-
-**What the key lines say, in plain words:**
-
-- `amounts = ...`, `times = ...`, `fraud = ...` — Make a pile of pretend bank data: how much
-  money, what time of day, and a label saying whether each one was **fraud** (a sneaky payment)
-  or not. Here, "fraud" means a big payment (over 650) in the middle of the night (before 5 a.m.).
-- `train_test_split(...)` — Split the data into two piles: a **study set** to learn from, and a
-  hidden **test set** to quiz on later. Quizzing on examples it never studied is the only fair
-  way to grade it.
-- `DecisionTreeClassifier(...)` and `clf.fit(...)` — Train a **decision tree**, a model that
-  learns yes/no questions to sort the data, like a game of "20 questions."
-- `recall = recall_score(...)` — Grade the model on **recall**: of all the *real* fraud cases,
-  how many did it catch? Higher is better.
-- `RECALL_THRESHOLD = 0.70` — The pass/fail line (the **quality gate**). The new model must
-  catch at least 70 out of every 100 fraud cases.
-- `mlflow.log_metric(...)` and `mlflow.sklearn.log_model(...)` — Record the scores and the model
-  itself in **MLflow** (a logbook for models), so there's a saved history.
-- `if recall >= RECALL_THRESHOLD:` — If it passes, print `PROMOTED` and **register** the new
-  model in the **model registry** as the next version of `FraudDetectionModel`. If not, print
-  `REJECTED` and do *not* register it.
-- `exit(0 if success else 1)` — End with an **exit code**: `0` means "all good," `1` means
-  "something failed." A failing model exits `1`, which makes an automatic build system stop and
-  complain instead of shipping a weak model.
-
-Run it from your `my-retraining` folder:
-
-```bash
-python retrain_pipeline.py
-```
-
-**What you should see:** a few MLflow chat lines (including a yellow or red `WARNING` about a
-missing "signature", which is harmless), then:
-
-```
-Successfully registered model 'FraudDetectionModel'.
-Created version '1' of model 'FraudDetectionModel'.
-PROMOTED: recall=1.000
-```
-
-That means the fresh model passed its quiz (it caught every fraud case in the test set) and was
-kept as **version 1**. You'll also notice a new folder called `mlruns` appear: that's MLflow's
-saved notebook. Run the script again and you'll see `Created version '2'`: every approved model
-gets the next number on the shelf.
-
-### Step 6 — Check the exit code
-
-The script quietly ends with an exit code. Right after running it, from the same terminal, ask
-what that code was:
-
-```bash
-echo $?
-```
-
-(On Windows PowerShell, use `echo $LASTEXITCODE` instead.)
-
-**What you should see:** `0`, meaning success. If the model had been rejected, you'd see `1`.
-This little number is how robots (automatic build systems) tell "good" from "bad" without
-reading any words. Run `echo $?` *straight after* the script: any other command in between
-replaces the number.
-
-### Step 7 — Look inside the model registry
-
-MLflow comes with a small website for its notebook. From your `my-retraining` folder (the one
-that now has `mlruns` in it), run:
-
-```bash
-mlflow ui --port 5050
-```
-
-**What you should see:** a few lines ending with something like
-`Listening at: http://127.0.0.1:5050`. The terminal stays busy; that's the website running.
-
-Now open **http://localhost:5050** in your web browser:
-
-- Click the **fraud-auto-retrain** experiment on the left. Each row is one run of
-  `retrain_pipeline.py`, with its `recall` and `f1` scores.
-- Click **Models** at the top. You'll see `FraudDetectionModel` with its latest version number.
-  This is the **model registry**: the shelf of approved models.
-
-When you're done, go back to the terminal and press **Ctrl+C** to stop the website.
-
-> We use door (port) 5050 because on many Macs door 5000 is already taken by AirPlay.
-
-### Step 8 — Pack it in a container
-
-In the cloud, the drift check and retraining run inside a **container** (the sealed lunchbox from
-Chapter 06). Let's build that exact lunchbox on your laptop first.
-
-In your `my-retraining` folder, make three more files.
-
-**`requirements.txt`** — the shopping list of helpers, with MLflow pinned like in Step 3:
+### SEE IT
 
 ```text
-scikit-learn
-pandas
-numpy
-scipy
-mlflow==2.22.0
+$ make first    →  "trigger": "bootstrap", "decision": "promoted"   (v1)
+$ make calm     →  "decision": "no_drift"
+$ make storm    →  "trigger": "drift", "decision": "promoted", "previous": "1"   (v2)
+$ make strict   →  "decision": "rejected", "reason": "recall_floor: recall 0.884 (need 0.99+)"
+$ make status
+Model: FraudDetectionModel
+  champion   v2  recall=0.8837 precision=0.9048 trigger=drift data=a3d903dd0b464ca3 code=local
+  candidate  -
+  previous   v1  recall=0.9714 precision=0.85 trigger=bootstrap data=3daf6389adab859f code=local
 ```
 
-**`.dockerignore`** — things Docker should *not* copy into the box (the file name starts with a
-dot):
+### UNDERSTAND IT
+
+`app/retrain/` is six small files, each with one job:
+
+| File | Job |
+|---|---|
+| `data.py` | labelled transactions with the fraud API's 7 features: the old world and the shifted one |
+| `drift.py` | PSI (decides) and the KS test (for context) per feature |
+| `train.py` | train the challenger; score any model on the same held-out rows |
+| `gates.py` | the promotion checklist, each gate with a plain reason |
+| `registry.py` | MLflow aliases: promote, propose, roll back |
+| `pipeline.py` | one run: drift → train → gates → register → one JSON audit line + exit code |
+
+Why PSI and not only a p-value? [ADR 0001](docs/adr/0001-psi-for-drift.md). Why aliases and gates?
+[ADR 0002](docs/adr/0002-gates-aliases-and-approval.md).
+
+Two details that matter:
+- **The reference moves.** Drift is measured against the data the **champion** learned from
+  (stored on its version as `training_data`). After `make storm`, the shifted world is the new
+  normal; run `make storm` again and you get `no_drift`.
+- **Models are saved with skops, not pickle.** Loading a pickle can run any code hidden inside it.
+  skops refuses anything it doesn't know, unless the code names it (`SKOPS_TRUSTED` in `pipeline.py`).
+
+### BUILD IT
+
+**Do it by hand first.** These are the commands `make local`, `make first` and `make storm` run:
+
+```bash
+cd chapter-13-retraining/stage-1-local
+# 1. A random database password in .env (git ignores .env; nothing secret is committed).
+printf 'PG_PASSWORD=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')" > .env
+# 2. Start PostgreSQL and MLflow; --wait returns when both health checks pass.
+docker compose up -d --build --wait postgres mlflow
+# 3. Build the job image (it's in the "job" profile, so `up` doesn't start it).
+docker compose build retrain
+# 4. The very first run: train on the old world, register v1 as champion.
+docker compose run --rm -e CURRENT_DATA=synthetic:baseline retrain | python3 -m json.tool
+# 5. A stormy week: the job sees drift, retrains, races, promotes v2.
+docker compose run --rm -e CURRENT_DATA=synthetic:shifted retrain | python3 -m json.tool
+# 6. Who is champion now?
+docker compose run --rm retrain python -m retrain.models status
+```
+
+Open http://localhost:5013: **Experiments → fraud-retraining** shows every run with its
+`decision` tag; open the storm run and read `drift_report.json` and `gates.json`. **Models →
+FraudDetectionModel** shows v1 and v2 with their aliases.
+
+Next time, `make local`, `make first`, `make calm`, `make storm` and `make status` do all of this for you.
+
+**You do:** `make strict` (same storm, recall bar raised to 0.99). Which gate failed? Is v2 still
+champion? Then `make rollback-local` and `make status`: what changed, and how long did it take?
+
+### CHECK IT
+
+**Green result:** `make storm` prints `"decision": "promoted"` with `"previous": "1"`, and
+`make strict` prints `"decision": "rejected"` while `make status` still shows the same champion.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `PG_PASSWORD ... run 'make local' first` | Run `make local`: it writes `stage-1-local/.env`. |
+| `"decision": "error"`, `Connection refused` | MLflow is still starting. `docker compose -f stage-1-local/docker-compose.yml ps`, wait for `healthy`. |
+| Port 5013 in use | Change `127.0.0.1:5013:5000` in `stage-1-local/docker-compose.yml`. |
+| You want a clean slate | `make local-down` deletes the laptop registry; then `make local` and `make first`. |
+
+### REMEMBER IT
+
+*Nothing crashed and no alarm rang, yet the old model caught only 16% of the new fraud. Which
+number told the weather station something was wrong, before any labels arrived?*
+
+---
+
+## Stage 2 — Make it cloud-ready
+
+**Goal:** tested code, two hardened images, and Helm values for two releases (MLflow server,
+retrain CronJob), all checked without a cloud account.
+
+### SEE IT
 
 ```text
-cloud/
-mlflow-server/
-venv/
-mlruns/
-__pycache__/
-*.md
+$ make check
+18 passed ... TOTAL 99%
+No known vulnerabilities found
+tests/db.tftest.hcl... pass (3 passed)
+tflint: clean
+Passed checks: 22, Failed checks: 0, Skipped checks: 8
+[OK] mlflow renders with: stage-2-cloud-ready/mlflow/values.yaml ...
+[OK] retrain renders with: ... stage-4-harden/retrain/values.yaml
+[OK] Stage 4 MLflow reads its database from a secret, not SQLite
+[OK] MLflow has no public entrance
+[OK] docker-compose.yml is valid
+Stage 2 checks: GREEN
 ```
 
-This keeps your big `venv` toolbox and your laptop's `mlruns` notebook out of the box.
+### UNDERSTAND IT
 
-**`Dockerfile`** — the recipe for the box:
+- **The whole story is a test.** `app/tests/test_pipeline.py` runs bootstrap → calm → rejected
+  storm → candidate → approve → calm again → rollback against a throwaway MLflow, and checks the
+  audit trail (decision tags, `drift_report.json`, `gates.json`).
+- **Two images, two jobs.** `mlflow-server/` is the server (full MLflow, PostgreSQL and S3
+  drivers). `app/` is the job, built on `mlflow-skinny` (the client only): smaller image, fewer
+  CVEs. Both run as user 10001 with nothing writable but `/tmp`.
+- **Exit codes mean something.** 0 = nothing to do, promoted, or waiting for approval; 2 = a gate
+  said no; 1 = broken. Kubernetes marks a Job failed on 2, which is what lets an alert fire.
+- **Two releases of the same chart.** `stage-2-cloud-ready/mlflow/values.yaml` (a Deployment, no
+  Ingress on purpose) and `stage-2-cloud-ready/retrain/values.yaml` (a CronJob, Mondays 03:00,
+  `concurrencyPolicy: Forbid`, `backoffLimit: 0`).
 
-```dockerfile
-# Dockerfile: Chapter 13's drift check + retraining as one container.
-# Runs drift_detector.py, then retrain_pipeline.py (which fails the job if
-# the new model's recall is too low: a weak model never gets promoted).
-# GIT_PYTHON_REFRESH=quiet: the slim image has no git, so MLflow would
-# otherwise print a long (harmless) warning about it on every run.
-FROM python:3.11-slim
+### BUILD IT
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    HOME=/tmp \
-    MLFLOW_TRACKING_URI=file:///tmp/mlruns \
-    GIT_PYTHON_REFRESH=quiet
-
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY drift_detector.py retrain_pipeline.py ./
-
-RUN useradd -m -u 1000 appuser
-USER 1000
-
-CMD ["sh", "-c", "python drift_detector.py && python retrain_pipeline.py"]
-```
-
-**What the key lines say, in plain words:**
-
-- `FROM python:3.11-slim` — Start from a small, ready-made box that already has Python.
-- `MLFLOW_TRACKING_URI=file:///tmp/mlruns` — Tell MLflow to keep its notebook in `/tmp/mlruns`
-  inside the box.
-- `RUN pip install ... -r requirements.txt` — Install the shopping list inside the box.
-- `RUN useradd ... appuser` and `USER 1000` — Run as an ordinary user, not the all-powerful
-  "root" user. Safer, and the cloud insists on it.
-- `CMD [... "python drift_detector.py && python retrain_pipeline.py"]` — When the box starts,
-  run the drift check, then retraining. `&&` means "only run the second one if the first one
-  didn't crash."
-
-Make sure **Docker Desktop** is running, then build the box from your `my-retraining` folder
-(note the dot `.` at the end, which means "this folder"):
+**Do it by hand first.** The main commands `make check` runs:
 
 ```bash
-docker build -t zero2ai-retrain:v1 .
+cd chapter-13-retraining
+python3 -m venv .venv && .venv/bin/pip install -r app/requirements-dev.txt
+(cd app && ../.venv/bin/ruff check . && ../.venv/bin/pytest && ../.venv/bin/pip-audit -r requirements.txt)
+(cd stage-4-harden/terraform && terraform init -backend=false && terraform test)   # mock AWS: free
+helm template retrain ../chapter-10-kubernetes/helm/zero2ai-app \
+  -f stage-2-cloud-ready/retrain/values.yaml --set image.repository=example/retrain --set image.tag=check \
+  | kubeconform -strict -summary -ignore-missing-schemas
 ```
 
-**What you should see:** Docker works through the recipe step by step (the `pip install` step
-takes a minute or two the first time) and finishes with a line like
-`naming to docker.io/library/zero2ai-retrain:v1`.
+Next time, `make check` does all of this (plus tflint, checkov, every stage's render and two
+safety assertions) for you.
 
-Now run the box. `--rm` means "throw the box away when it finishes":
+**You do:** in `app/retrain/gates.py`, change `max_recall_loss` to `0.5` and run `make check`.
+Which test fails, and what promise did it protect? Put it back.
+
+### CHECK IT
+
+**Green result:** `Stage 2 checks: GREEN`.
+
+### REMEMBER IT
+
+*Why does a rejected model make the Kubernetes Job "fail", when nothing actually broke?*
+
+---
+
+## Stage 3 — Ship it
+
+**Goal:** MLflow and the weekly retrain on EKS. Model files in S3, no keys anywhere, no public
+entrance to MLflow.
+
+### BUILD IT (AWS, the main path)
+
+The Chapter 10 platform must be up (`cd ../chapter-10-kubernetes && make platform-up`). It
+already made the S3 bucket `zero2ai-eks-<env>-mlflow-<account>` and gave the `mlflow` service
+account read/write on exactly that bucket through EKS Pod Identity.
+
+**Do it by hand first.** These are the commands `make build`, `make ship` and `make run` run
+(`cloud.sh` adds checks and waits around them):
 
 ```bash
-docker run --rm zero2ai-retrain:v1
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+REG=$ACCOUNT.dkr.ecr.us-east-1.amazonaws.com; TAG=$(git rev-parse --short HEAD)
+aws eks update-kubeconfig --name zero2ai-eks-dev --region us-east-1
+aws ecr get-login-password | docker login --username AWS --password-stdin "$REG"
+# 1. Both images, built for the cluster's x86 nodes, pushed to the platform's repositories.
+docker build --platform linux/amd64 -t "$REG/zero2ai-dev/mlflow:$TAG" mlflow-server && docker push "$REG/zero2ai-dev/mlflow:$TAG"
+docker build --platform linux/amd64 -t "$REG/zero2ai-dev/retrain:$TAG" app && docker push "$REG/zero2ai-dev/retrain:$TAG"
+# 2. MLflow: model files go to the platform bucket. --atomic undoes a failed install.
+CHART=../chapter-10-kubernetes/helm/zero2ai-app
+helm upgrade --install mlflow $CHART -n zero2ai \
+  -f stage-2-cloud-ready/mlflow/values.yaml -f stage-3-ship/aws/mlflow/values.yaml \
+  --set image.repository=$REG/zero2ai-dev/mlflow --set image.tag=$TAG \
+  --set env.MLFLOW_ARTIFACTS_DESTINATION=s3://zero2ai-eks-dev-mlflow-$ACCOUNT/artifacts --wait --atomic
+helm test mlflow -n zero2ai
+# 3. The weekly job. GIT_SHA = lineage: which code trained the model.
+helm upgrade --install retrain $CHART -n zero2ai \
+  -f stage-2-cloud-ready/retrain/values.yaml -f stage-3-ship/aws/retrain/values.yaml \
+  --set image.repository=$REG/zero2ai-dev/retrain --set image.tag=$TAG --set env.GIT_SHA=$TAG --wait --atomic
+# 4. Don't wait for Monday: run it now and read its audit line.
+kubectl -n zero2ai create job retrain-now --from=cronjob/retrain
+kubectl -n zero2ai wait --for=condition=complete job/retrain-now --timeout=10m
+kubectl -n zero2ai logs job/retrain-now | tail -1 | python3 -m json.tool
 ```
 
-**What you should see:** the same two results as Steps 4 and 5, now from inside the box:
+Next time, `make build ship run` does all of this for you.
 
-```
-{'drift_detected': np.True_, 'ks_statistic': np.float64(0.623), 'p_value': np.float64(0.0), 'interpretation': 'DRIFT DETECTED: retrain required'}
-...
-Successfully registered model 'FraudDetectionModel'.
-Created version '1' of model 'FraudDetectionModel'.
-PROMOTED: recall=1.000
-```
+**You should see** `"trigger": "bootstrap"` and `"decision": "promoted"`: the cloud registry starts
+empty, so the first run makes v1 from the old world. Run `make run` again: the job's
+`CURRENT_DATA` is the shifted world, so it sees the storm and promotes v2. `make status-cloud`
+shows both.
 
-Check the box's exit code straight away:
+**You do:** `make ui-cloud`, open http://localhost:5013, and find the S3 path of v2's model files
+(Models → FraudDetectionModel → Version 2 → Source). Then check it's really in S3:
+`aws s3 ls s3://zero2ai-eks-dev-mlflow-$ACCOUNT/artifacts/ --recursive | head`.
+
+### BUILD IT (Azure or Google Cloud alternative)
+
+Same chart and values; only the image registry, the bucket and the identity change:
+[stage-3-ship/azure/README.md](stage-3-ship/azure/README.md) ·
+[stage-3-ship/gcp/README.md](stage-3-ship/gcp/README.md).
+
+| Idea | AWS (main) | Azure | Google Cloud |
+|---|---|---|---|
+| Model files | S3 | Blob Storage | Cloud Storage |
+| MLflow's permission | EKS Pod Identity | Workload Identity + Storage Blob Data Contributor | Workload Identity + `roles/storage.objectUser` |
+| Registry database (Stage 4) | RDS for PostgreSQL | Azure Database for PostgreSQL | Cloud SQL for PostgreSQL |
+| Managed alternative | SageMaker Model Registry + Pipelines | Azure ML registry + pipelines | Vertex AI Model Registry + Pipelines |
+
+### CHECK IT
+
+**Green result:** `make status-cloud` shows a champion, and its model files are in your S3 bucket.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| Job log: `AccessDenied` on S3 (in MLflow's log) | The `mlflow` Pod Identity association is missing: rerun Chapter 10's `make platform-up`. |
+| Job log: `403 ... Invalid Host header` | The job called MLflow by a name not in `MLFLOW_ALLOWED_HOSTS`. Use `http://mlflow`. |
+| `No image recorded for 'mlflow'` | Run `make build` first. |
+
+### REMEMBER IT
+
+*The retrain job uploads model files, yet it has no AWS permissions at all. How do the files get
+into S3? ([ADR 0003](docs/adr/0003-proxied-artifacts-and-db-secret.md))*
+
+---
+
+## Stage 4 — Harden it
+
+**Goal:** a registry that survives restarts, a human sign-off before a new model serves
+customers, alerts, backups, and one-command rollback.
+
+### UNDERSTAND IT
+
+| Quality | What changes | Where |
+|---|---|---|
+| **Reliable** | Registry in PostgreSQL on RDS (not a file on a pod); 7 days of backups (14 in prod); Multi-AZ in prod | `stage-4-harden/terraform/` |
+| **Highly available** | 2 MLflow copies, spread across zones, PodDisruptionBudget | `stage-4-harden/mlflow/values.yaml` |
+| **Secure** | DB password generated by Terraform, stored only in Secrets Manager, synced by External Secrets; DB reachable only from the VPC, TLS required; NetworkPolicy: only pods in `zero2ai` may call MLflow; no Ingress | same + [ADR 0003](docs/adr/0003-proxied-artifacts-and-db-secret.md) |
+| **Controlled** | `PROMOTE_MODE=approve`: passing models become `candidate`; a person runs `make approve` | `stage-4-harden/retrain/values.yaml` |
+| **Observable** | Alerts: `RetrainRejectedModel`, `RetrainNotRunning`, `MlflowDown`, each linked to the [runbook](docs/runbook.md) | `prometheusRule` in Stage 4 values |
+| **Recoverable** | `make rollback` swaps champion and previous; point-in-time restore for the database | runbook |
+| **Cost-efficient** | Smallest Graviton DB class, storage that grows only when needed, a weekly job (not a server) | [cost](docs/cost.md) |
+
+### BUILD IT
+
+**Do it by hand first.** `make db` and `make harden` run, in order (same terminal as Stage 3, so
+`$CHART`, `$REG`, `$TAG` and `$ACCOUNT` are still set):
 
 ```bash
-echo $?
+# 1. The database and its secret (Terraform state goes in Chapter 10's state bucket, key ch13/dev).
+cd stage-4-harden/terraform
+terraform init -backend-config="bucket=$(terraform -chdir=../../../chapter-10-kubernetes/terraform/backend output -raw state_bucket)" \
+  -backend-config="key=ch13/dev/terraform.tfstate" -backend-config="region=us-east-1" \
+  -backend-config="dynamodb_table=zero2ai-eks-terraform-locks" -backend-config="encrypt=true"
+terraform apply -var environment=dev          # read the plan: RDS, a security group, one secret
+cd ../..
+# 2. MLflow on the database: one copy first (it creates the tables), then two.
+helm upgrade --install mlflow $CHART -n zero2ai -f stage-2-cloud-ready/mlflow/values.yaml \
+  -f stage-3-ship/aws/mlflow/values.yaml -f stage-4-harden/mlflow/values.yaml \
+  --set image.repository=$REG/zero2ai-dev/mlflow --set image.tag=$TAG \
+  --set env.MLFLOW_ARTIFACTS_DESTINATION=s3://zero2ai-eks-dev-mlflow-$ACCOUNT/artifacts \
+  --set replicaCount=1 --set pdb.enabled=false --wait --atomic
+helm upgrade --install mlflow $CHART -n zero2ai -f stage-2-cloud-ready/mlflow/values.yaml \
+  -f stage-3-ship/aws/mlflow/values.yaml -f stage-4-harden/mlflow/values.yaml \
+  --set image.repository=$REG/zero2ai-dev/mlflow --set image.tag=$TAG \
+  --set env.MLFLOW_ARTIFACTS_DESTINATION=s3://zero2ai-eks-dev-mlflow-$ACCOUNT/artifacts --wait --atomic
+# 3. The job, now asking for approval.
+helm upgrade --install retrain $CHART -n zero2ai -f stage-2-cloud-ready/retrain/values.yaml \
+  -f stage-3-ship/aws/retrain/values.yaml -f stage-4-harden/retrain/values.yaml \
+  --set image.repository=$REG/zero2ai-dev/retrain --set image.tag=$TAG --set env.GIT_SHA=$TAG --wait --atomic
 ```
 
-**What you should see:** `0`. Docker passes the program's exit code back to you, so a rejected
-model would make this `1`, and a robot would know.
+Next time, `make db` and `make harden` do all of this for you.
 
-Two more checks, from the same folder:
+Then the human part (the registry is new and empty, so the first run makes a fresh v1):
 
 ```bash
-docker images zero2ai-retrain
-docker run --rm zero2ai-retrain:v1 python drift_detector.py
+make run WORLD=baseline    # "trigger": "bootstrap" → v1 champion
+make run                   # storm → "decision": "awaiting_approval", "alias": "candidate", "version": "2"
+make status-cloud          # champion v1, candidate v2
+make approve VERSION=2     # a person signs off: v2 champion, v1 previous
+make rollback              # changed your mind: v1 champion again, in one call
 ```
 
-**What you should see:** the first command lists your image with the tag `v1` (about 1.3 GB:
-the helpers are big). The second one runs *only* the drift check, because anything you type
-after the image name replaces the box's usual command.
+**You do: break it on purpose.** Delete the MLflow pods
+(`kubectl -n zero2ai delete pod -l app.kubernetes.io/instance=mlflow`) and run `make status-cloud`
+as soon as they're back. In Stage 3 that would have shown an **empty** registry. Why not now?
 
-**Notice something?** Run the box again and it says `Created version '1'` again, never `2`. The
-notebook lived inside the box, and `--rm` threw it away. One run, one forgotten notebook. In
-Phase 2 you'll fix that with a shared **MLflow server** that every run writes to.
+### CHECK IT
 
-### Try it yourself
+**Green result:** `"decision": "awaiting_approval"`, then `make approve` makes it champion, and the
+registry survives the pod deletion.
 
-All of these are done in your `my-retraining` folder, with `(venv)` showing.
+### Clean up
 
-- **Feed it data that has not drifted.** In `drift_detector.py`, change `new_data` to
-  `np.random.normal(200, 50, 500)` (the same as the baseline). Run it a few times. Most runs
-  print `No significant drift`. About 1 run in 20 still says drift, purely by bad luck. That's
-  exactly what a threshold of `0.05` means: a 5% chance of a false alarm. Change it back to
-  `300, 70` afterwards.
-- **Move the drift line.** Change `threshold=0.05` to `threshold=0.5`. A bigger threshold is
-  more suspicious and flags drift more easily, so false alarms happen far more often.
-- **Make the model fail its quiz.** In `retrain_pipeline.py`, raise the bar to an impossible
-  `RECALL_THRESHOLD = 0.999`. It still passes, because this model catches every case! Now
-  instead change `max_depth=6` to `max_depth=1`. A tree that can only ask one yes/no question
-  can't learn "big *and* late at night", so you'll see `REJECTED: recall=0.000` and
-  `Required: 0.7`. Run `echo $?` and see `1`. Then change it back to `max_depth=6`.
-- **Watch the registry grow.** Run `python retrain_pipeline.py` a few times (include one run
-  with `max_depth=1`), then open `mlflow ui --port 5050`. The rejected run shows up in the
-  experiment list (it was recorded, with its low recall) but never gets a model version on the
-  **Models** page (it was not approved). That record of "what was tried and why it was refused"
-  is exactly what auditors ask big companies for.
+```bash
+make down
+make down-db                                     # the database keeps billing otherwise
+cd ../chapter-10-kubernetes && make platform-down
+```
 
-### If something breaks
+### Stuck?
 
-- **`(venv)` is missing from your terminal line** → The toolbox isn't on. Run
-  `source venv/bin/activate` (or `venv\Scripts\activate` on Windows) from inside your
-  `my-retraining` folder.
-- **`ModuleNotFoundError: No module named 'sklearn'` (or `scipy`, `mlflow`)** → The helpers
-  aren't installed in this toolbox. Turn on `(venv)`, then redo Step 3. (The install name is
-  `scikit-learn`, but the code says `import sklearn`.)
-- **`MlflowException: The saved sklearn model references untrusted types`** (or a warning that
-  `artifact_path` is deprecated) → You have MLflow 3 instead of 2.22.0. Run
-  `pip install mlflow==2.22.0` and try again.
-- **The install in Step 3 fails with errors about building wheels or `pyarrow`** → Your Python
-  is probably too new. Check `python3 --version`; use Python 3.11, 3.12 or 3.13.
-- **The install takes a long time or seems stuck** → These are big helpers. Give it a few
-  minutes. As long as you don't see `ERROR`, it's working.
-- **A long warning that starts `Failed to import Git` or mentions `GIT_PYTHON_REFRESH`** →
-  Harmless: MLflow likes to note which git version of your code ran, and git isn't installed.
-  Install git (Chapter 01), or hide it with `export GIT_PYTHON_REFRESH=quiet`.
-- **The output shows `np.True_` and `np.float64(...)`, not plain `True` and numbers** → That's
-  just how newer numpy prints its values. `np.True_` means `True`.
-- **The drift numbers are slightly different each run** → Expected. The data is randomly
-  generated. What matters is whether `drift_detected` is true or false.
-- **The model version number keeps going up (3, 4, 5, ...)** → Normal: every approved run is a
-  new version. To start again from version 1, delete the `mlruns` folder.
-- **`mlflow ui` says the address or port is already in use** → Something else is using door
-  5050. Use another one: `mlflow ui --port 5051`, then open http://localhost:5051.
-- **The MLflow website shows no experiments** → You started `mlflow ui` from a different folder.
-  Stop it (Ctrl+C), `cd` into the folder that has `mlruns`, and start it again.
-- **`Cannot connect to the Docker daemon`** → Docker Desktop isn't running. Start it, wait for
-  the whale icon to settle, and try again.
-- **`failed to read dockerfile` or `COPY failed: ... not found`** → You're in the wrong folder,
-  or a file name is different. The Dockerfile must be called exactly `Dockerfile` (capital D, no
-  ending), and `requirements.txt`, `drift_detector.py` and `retrain_pipeline.py` must sit next to
-  it. Check with `ls`.
-- **`docker run` says `Unable to find image 'zero2ai-retrain:v1'`** → The build didn't finish, or
-  the name is different. Run the `docker build` command again and watch for errors.
+| You see | Fix |
+|---|---|
+| `No database secret yet` | Run `make db` first (about 10 minutes). |
+| MLflow pods `CreateContainerConfigError` | The ExternalSecret hasn't synced: `kubectl -n zero2ai describe externalsecret mlflow`. |
+| `make approve`: `v2 is not the candidate` | Only the current candidate can be approved. `make status-cloud` shows which one it is. |
+| `RetrainRejectedModel` keeps firing | It counts failed Jobs. Read why (runbook), then delete the failed Jobs. |
 
-### What you learned in Phase 1
+### REMEMBER IT
 
-- **Drift** is when the world changes so a model's old lessons stop fitting, like a map going
-  out of date.
-- A **KS-test** and a **p-value** can tell you, with math, whether new data looks too different
-  from old data, and a threshold decides how easily you raise the alarm.
-- **Retraining** means teaching the model again on fresh examples.
-- A safe pipeline **quizzes** the new model (on **recall**) and only **promotes** it if it
-  passes, and **rejects** it (with an exit code of `1`) if it doesn't, so a weak model never
-  ships.
-- **MLflow** keeps a saved notebook of every run, and its **model registry** keeps numbered
-  versions of approved models.
-- A **container** runs the same routine anywhere, but its notebook disappears with it, which is
-  why real teams use a shared MLflow server.
+*Name the three labels in the registry and what each one is for. Which one does Chapter 14 deploy?*
 
-## Phase 2 and Phase 3
+---
 
-You just built a continuous-training routine on your laptop. Next, run the *same* container on
-**AWS EKS**:
+## Try it yourself
 
-1. Build the shared cloud platform once: [../chapter-10-kubernetes/PLATFORM.md](../chapter-10-kubernetes/PLATFORM.md).
-2. **Phase 2 — Promote it to the cloud:** [cloud/README.md](cloud/README.md). Run the routine
-   once as a Job, then on a weekly schedule with a shared MLflow server.
-3. **Phase 3 — Run it like a Fortune 500 company:** [cloud/PRODUCTION.md](cloud/PRODUCTION.md).
-   Model files in S3 with no keys, automatic rollback, alerts and a runbook.
+1. **Your own storm.** Add a third world to `data.py` (fraud moves to weekends, say). Which
+   feature does PSI flag? Does the challenger pass the gates?
+2. **A fairer race.** Add a gate on precision vs the champion, so a new model can't buy recall
+   with a flood of false alarms. Write the test first.
+3. **Real data.** Export 5,000 labelled rows to CSV and run with `CURRENT_DATA=/path/file.csv`
+   (mount it into the job). What would you need to change for Parquet files in S3?
 
-> **Costs money.** The cloud platform costs roughly **$0.10/hour** plus servers. Get permission
-> if the AWS account isn't yours, and **destroy everything when you finish** (every guide ends
-> with a one-line teardown).
+## What you just learned
+
+- **Data drift** and measuring it with **PSI**, against the champion's own training data.
+- **Continuous training** as a scheduled, single-run job with meaningful exit codes.
+- A **model registry** with **aliases**: champion, candidate, previous; promotion and rollback as
+  one call.
+- **Promotion gates** and **champion/challenger** on the same rows; **lineage** on every version.
+- Safe ML infrastructure: proxied artifacts, no public MLflow, a DB password nobody sees, backups.
+
+**Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
 ## Where to next
 
-[Chapter 14 — Release changes without scary surprises](../chapter-14-deployment/README.md). You
-now know *when* a new model is ready; next you'll learn *how* to ship it safely, without scaring
-your users.
+[Chapter 14 — Try new recipes on a few guests first (Progressive delivery)](../chapter-14-deployment):
+the test kitchen that ships the new champion to 10% of customers before everyone.

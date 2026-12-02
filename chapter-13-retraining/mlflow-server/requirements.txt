@@ -1,0 +1,5 @@
+# The MLflow tracking server + model registry (UI and API).
+# boto3: artifacts in S3 (cloud) or MinIO (laptop). psycopg2: runs and the registry in PostgreSQL.
+mlflow==3.18.0
+boto3==1.44.17
+psycopg2-binary==2.9.13

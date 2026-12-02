@@ -1,0 +1,37 @@
+# Stage 2: the weather station job. No web app: a CronJob wakes it, it runs once, exits.
+deployment:
+  enabled: false
+service:
+  enabled: false
+tests:
+  enabled: false
+
+cronJob:
+  enabled: true
+  schedule: "0 3 * * 1"       # Mondays 03:00 UTC: a week of new labelled transactions
+  command: ["python", "-m", "retrain.pipeline"]
+  concurrencyPolicy: Forbid   # never two retrains writing the registry at once
+  backoffLimit: 0             # exit 2 = "rejected by a gate": retrying won't change the answer
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+
+env:
+  MLFLOW_TRACKING_URI: http://mlflow   # the Service in front of the MLflow release
+  MODEL_NAME: FraudDetectionModel
+  REFERENCE_DATA: synthetic:baseline
+  CURRENT_DATA: synthetic:shifted      # a real bank: an export of last week's labelled transactions
+  PROMOTE_MODE: auto
+  MIN_RECALL: "0.70"
+  MIN_PRECISION: "0.30"
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+resources:
+  requests: {cpu: 250m, memory: 512Mi}
+  limits: {memory: 1Gi}

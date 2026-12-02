@@ -1,0 +1,21 @@
+# Stage 4: a human signs off before a new model serves customers.
+env:
+  PROMOTE_MODE: approve   # passing models become "candidate"; make approve VERSION=n promotes
+
+prometheusRule:
+  enabled: true
+  rules:
+    - alert: RetrainRejectedModel
+      expr: sum(kube_job_status_failed{namespace="zero2ai", job_name=~"retrain-.*"}) > 0
+      for: 1m
+      labels: {severity: warning}
+      annotations:
+        summary: "A retrain failed or its model was rejected by a gate; the old champion is still serving"
+        runbook: "chapter-13-retraining/docs/runbook.md#retrainrejectedmodel"
+    - alert: RetrainNotRunning
+      expr: time() - max(kube_cronjob_status_last_successful_time{namespace="zero2ai", cronjob="retrain"}) > 8 * 86400
+      for: 1h
+      labels: {severity: warning}
+      annotations:
+        summary: "No successful retrain run for 8 days (it should run weekly)"
+        runbook: "chapter-13-retraining/docs/runbook.md#retrainnotrunning"

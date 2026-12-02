@@ -1,0 +1,62 @@
+# Stage 1: the weather station on your laptop.
+#
+#   postgres   the registry's notebook: every run, every model version, every label
+#   mlflow     :5013  the MLflow UI + API (model files kept in a Docker volume)
+#   retrain           the job: check drift, retrain, gates, promote. Runs once and exits.
+#
+# make local   writes .env (a random database password, never committed), then starts postgres + mlflow
+# make first / calm / storm / strict   run the job with different "weeks" of data
+name: zero2ai-ch13
+
+services:
+  postgres:
+    image: postgres:17-alpine   # major version pinned; Dependabot can pin the patch
+    environment:
+      POSTGRES_USER: mlflow
+      POSTGRES_DB: mlflow
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?run 'make local' first: it creates stage-1-local/.env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mlflow -d mlflow"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mlflow:
+    build: ../mlflow-server
+    image: zero2ai-mlflow:ch13-local
+    ports: ["127.0.0.1:5013:5000"]   # 5013, not 5000: macOS AirPlay already uses 5000
+    environment:
+      MLFLOW_BACKEND_STORE_URI: postgresql://mlflow:${PG_PASSWORD}@postgres:5432/mlflow
+      MLFLOW_ARTIFACTS_DESTINATION: /mlartifacts   # the cloud swaps this for s3://<bucket>/artifacts
+      MLFLOW_ALLOWED_HOSTS: localhost,localhost:*,127.0.0.1:*,mlflow,mlflow:*
+    volumes: [mlartifacts:/mlartifacts]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)"]
+      interval: 5s
+      retries: 40
+    restart: unless-stopped
+
+  retrain:
+    build: ../app
+    image: zero2ai-retrain:ch13-local
+    profiles: [job]          # not started by `up`; `make first/calm/storm` run it once
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      CURRENT_DATA: ${CURRENT_DATA:-synthetic:shifted}
+      PROMOTE_MODE: ${PROMOTE_MODE:-auto}
+      MIN_RECALL: ${MIN_RECALL:-0.70}
+      FORCE_RETRAIN: ${FORCE_RETRAIN:-false}
+      GIT_SHA: ${GIT_SHA:-local}
+    depends_on:
+      mlflow: {condition: service_healthy}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+volumes:
+  pgdata:
+  mlartifacts:

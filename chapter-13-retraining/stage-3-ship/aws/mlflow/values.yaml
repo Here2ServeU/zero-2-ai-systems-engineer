@@ -1,0 +1,6 @@
+# Stage 3 on EKS: model files go to the platform's S3 bucket (cloud.sh sets
+# MLFLOW_ARTIFACTS_DESTINATION=s3://<bucket>/artifacts). The "mlflow" service
+# account already has read/write on exactly that bucket through EKS Pod
+# Identity (chapter-10-kubernetes/terraform/eks/main.tf): no keys anywhere.
+env:
+  AWS_DEFAULT_REGION: us-east-1

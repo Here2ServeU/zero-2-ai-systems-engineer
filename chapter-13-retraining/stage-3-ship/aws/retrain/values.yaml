@@ -1,0 +1,4 @@
+# Stage 3 on EKS. The job only talks HTTP to the MLflow server; the server does
+# the S3 uploads (--serve-artifacts), so the job needs no AWS permissions at all.
+env:
+  GIT_SHA: ""   # cloud.sh sets it to the image tag (lineage: which code made the model)
