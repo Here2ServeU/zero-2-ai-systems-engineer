@@ -13,4 +13,5 @@ the image is production-grade from the start.
 
 ## Consequences
 - `podSecurityContext.runAsUser` is 10001 to match the image.
-- `chapter-10-kubernetes/fraud-api/` (the Chapter 06 copy) stays until Chapter 14 moves over.
+- The old Chapter 06 copy that used to live in `chapter-10-kubernetes/fraud-api/` is gone: every
+  chapter from 10 on now runs Chapter 09's image.

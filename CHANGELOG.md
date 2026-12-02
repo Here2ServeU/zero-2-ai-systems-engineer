@@ -5,6 +5,13 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 
 ## [Unreleased]
 
+### Removed (cleanup)
+- `chapter-10-kubernetes/fraud-api/`: the old Chapter 06 copy; nothing used it after Chapter 14 moved
+  to Chapter 09's image.
+- Root `data/fintech_transactions.csv` (an exact copy of Chapter 03's) and root `requirements.txt`
+  (out of date; each chapter installs its own list).
+- `chapter-02-data/logs/experiments.txt`: a run log the training script writes; now gitignored.
+
 ### Changed (Batch 4: Chapters 16-18 on the four-stage path)
 - **Chapter 16 (LLM gateway):** one tested Flask gateway over plain httpx with adapters for three
   providers plus a fake one (no key, no cost), retries with backoff and jitter, timeouts, token and

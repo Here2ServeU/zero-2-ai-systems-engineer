@@ -41,3 +41,6 @@ chapter-17-rag/stage-4-harden/tests/*.plain.yaml
 chapter-18-prodllm/.venv/
 chapter-18-prodllm/stage-1-local/keys.txt
 chapter-18-prodllm/stage-4-harden/tests/*.plain.yaml
+
+# Chapter 02 writes a run log on every training run
+chapter-02-data/logs/
