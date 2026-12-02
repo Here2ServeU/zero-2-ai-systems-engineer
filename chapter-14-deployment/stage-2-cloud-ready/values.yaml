@@ -1,0 +1,38 @@
+# Stage 2: the fraud API (Chapter 11's image, with metrics) as release "fraud-live".
+#
+# The chart still makes a Deployment, but with 0 copies: it's only the RECIPE
+# (the pod template). An Argo Rollout (rollout.yaml) points at it with
+# workloadRef and runs the actual pods, moving them from the old recipe to the
+# new one step by step. `helm upgrade` changes the recipe; the Rollout notices.
+replicaCount: 0
+containerPort: 8000
+
+env:
+  APP_VERSION: v1
+  WEB_CONCURRENCY: "2"
+
+probes:
+  path: /health
+  readinessPath: /ready
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {memory: 512Mi}
+
+# Prometheus scrapes every pod; the Rollout labels each pod role=stable or
+# role=canary, and podTargetLabels copies that label onto every number.
+serviceMonitor:
+  enabled: true
+  interval: 15s
+  podTargetLabels: ["role"]
+
+tests:
+  enabled: true

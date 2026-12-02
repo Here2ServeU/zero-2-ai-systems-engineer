@@ -180,6 +180,7 @@ serviceMonitor:
   enabled: false
   interval: 30s
   path: /metrics
+  podTargetLabels: []       # pod labels to copy onto every series, e.g. ["role"] (Chapter 14)
 
 prometheusRule:
   enabled: false

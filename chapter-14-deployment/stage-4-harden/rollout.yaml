@@ -1,0 +1,46 @@
+# Stage 4: no human at each step. Prometheus judges the canary the whole way
+# (background analysis from the first step); one bad reading aborts the
+# release and every customer goes back to the stable version automatically.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: fraud-live
+  labels:
+    app.kubernetes.io/part-of: zero2ai
+spec:
+  replicas: 4
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  progressDeadlineAbort: true   # stuck for 10 minutes (pods never ready) = abort too
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fraud-live
+      app.kubernetes.io/instance: fraud-live
+  workloadRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: fraud-live
+    scaleDown: never
+  strategy:
+    canary:
+      canaryMetadata:
+        labels: {role: canary}
+      stableMetadata:
+        labels: {role: stable}
+      maxSurge: 1
+      maxUnavailable: 0
+      abortScaleDownDelaySeconds: 30
+      analysis:
+        templates:
+          - templateName: fraud-canary-health
+        startingStep: 0
+        args:
+          - name: service
+            value: fraud-live
+      steps:
+        - setWeight: 25
+        - pause: {duration: 2m}
+        - setWeight: 50
+        - pause: {duration: 2m}
+        - setWeight: 75
+        - pause: {duration: 2m}

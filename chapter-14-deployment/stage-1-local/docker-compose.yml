@@ -1,0 +1,66 @@
+# Stage 1: the test kitchen on your laptop.
+#
+#   router      :8014  where customers go. nginx sends N% of them to the canary (router/nginx.conf)
+#   stable      :8001  today's fraud API (v1), Chapter 11's app with metrics
+#   canary      :8002  the new version (v2). In blue/green it's called "green".
+#   prometheus  :9014  scrapes both, labelled role="stable" / role="canary"
+#   customers          a steady stream of /predict calls through the router
+#
+# make local  (writes router/nginx.conf with 0% canary, then: docker compose up -d --build)
+name: zero2ai-ch14
+
+x-fraud-api: &fraud-api
+  build: ../../chapter-11-monitoring/app
+  image: zero2ai-metrics-api:ch14-local
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+services:
+  stable:
+    <<: *fraud-api
+    ports: ["127.0.0.1:8001:8000"]
+    environment:
+      APP_VERSION: v1
+
+  canary:
+    <<: *fraud-api
+    ports: ["127.0.0.1:8002:8000"]
+    environment:
+      APP_VERSION: v2
+      # `make bad` / `make slow` ship a broken v2 by turning these up.
+      CHAOS_ERROR_RATE: ${CANARY_ERROR_RATE:-0}
+      CHAOS_DELAY_MS: ${CANARY_DELAY_MS:-0}
+
+  router:
+    image: nginx:1.27-alpine
+    ports: ["127.0.0.1:8014:80"]
+    command: ["nginx", "-c", "/etc/nginx/zero2ai/nginx.conf", "-g", "daemon off;"]
+    volumes: ["./router:/etc/nginx/zero2ai:ro"]
+    depends_on: [stable, canary]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports: ["127.0.0.1:9014:9090"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=1d"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    depends_on: [stable, canary]
+    restart: unless-stopped
+
+  customers:
+    image: curlimages/curl:8.11.1
+    depends_on: [router]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          for i in 1 2 3 4 5; do
+            curl -s -o /dev/null -X POST http://router/predict -H 'Content-Type: application/json' \
+              -d '{"amount":120.5,"hour":14,"is_weekend":0,"amount_vs_avg":1.1,"is_large_txn":0,"is_late_night":0,"merch_txn_ct":15}' &
+          done
+          wait; sleep 0.5
+        done
+    restart: unless-stopped

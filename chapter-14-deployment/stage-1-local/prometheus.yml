@@ -1,0 +1,11 @@
+# Scrape both versions every 5 s. The "role" label is how the conductor (and,
+# in the cloud, Argo Rollouts) tells the canary's numbers from stable's.
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: fraud-api
+    static_configs:
+      - targets: ["stable:8000"]
+        labels: {role: stable, version: v1}
+      - targets: ["canary:8000"]
+        labels: {role: canary, version: v2}

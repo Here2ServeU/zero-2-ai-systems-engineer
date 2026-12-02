@@ -9,6 +9,11 @@ spec:
   selector:
     matchLabels:
       {{- include "app.selectorLabels" . | nindent 6 }}
+  {{- with .Values.serviceMonitor.podTargetLabels }}
+  # Copy these pod labels onto every series (Chapter 14: role=stable|canary).
+  podTargetLabels:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   endpoints:
     # Apps with a separate metrics port (metricsPort > 0) are scraped there;
     # apps that serve /metrics on their main port are scraped on "http".

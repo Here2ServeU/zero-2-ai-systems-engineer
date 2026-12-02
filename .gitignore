@@ -29,3 +29,5 @@ chapter-09-cicd/.venv/
 chapter-11-monitoring/.venv/
 chapter-12-aiops/.venv/
 chapter-13-retraining/.venv/
+chapter-14-deployment/.venv/
+chapter-14-deployment/stage-1-local/router/nginx.conf

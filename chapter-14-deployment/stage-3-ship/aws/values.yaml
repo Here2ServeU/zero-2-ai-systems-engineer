@@ -1,0 +1,7 @@
+# Stage 3 (AWS): a door on the platform load balancer, port 8014, your IP only
+# (`make ship` sets ingress.allowedCidrs). The ALB sends each customer to any
+# ready pod, so 1 canary pod out of 4 gets about 25% of them.
+ingress:
+  enabled: true
+  port: 8014
+  healthcheckPath: /ready

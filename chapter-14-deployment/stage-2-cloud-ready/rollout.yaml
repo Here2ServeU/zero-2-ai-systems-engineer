@@ -1,0 +1,36 @@
+# The Rollout: runs the pods for release "fraud-live" and changes versions in steps.
+# Stage 2/3: a HUMAN looks at each step and promotes (kubectl argo rollouts promote).
+# Stage 4 replaces this with stage-4-harden/rollout.yaml: Prometheus decides.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: fraud-live
+  labels:
+    app.kubernetes.io/part-of: zero2ai
+spec:
+  replicas: 4                 # 4 pods, so one canary pod = 25% of customers
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fraud-live
+      app.kubernetes.io/instance: fraud-live
+  workloadRef:                # the pod recipe = the Helm chart's Deployment
+    apiVersion: apps/v1
+    kind: Deployment
+    name: fraud-live
+    scaleDown: never          # it already has 0 copies; leave it that way
+  strategy:
+    canary:
+      canaryMetadata:
+        labels: {role: canary}
+      stableMetadata:
+        labels: {role: stable}
+      maxSurge: 1
+      maxUnavailable: 0       # never fewer healthy pods than asked for, even mid-release
+      steps:
+        - setWeight: 25       # 1 of 4 pods runs the new version
+        - pause: {}           # wait for a human: look at the numbers, then promote
+        - setWeight: 50
+        - pause: {}
+        - setWeight: 75
+        - pause: {duration: 1m}

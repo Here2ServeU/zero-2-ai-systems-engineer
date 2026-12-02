@@ -1,0 +1,11 @@
+# Stage 4: the pods the Rollout runs inherit these from the recipe (the Deployment).
+resources:
+  requests: {cpu: 250m, memory: 384Mi}
+  limits: {memory: 768Mi}
+pdb:
+  enabled: true               # selects pods by label, so it covers the Rollout's pods too
+  minAvailable: 2
+topologySpread:
+  enabled: true               # stable and canary pods spread across zones
+networkPolicy:
+  enabled: true               # load balancer (VPC range, set by make), this namespace, Prometheus

@@ -1,0 +1,39 @@
+# The questions Argo Rollouts asks Prometheus at every step (the same ones
+# app/kitchen/analysis.py asks on your laptop). Thresholds from Chapter 11's SLO.
+#   pass:         the number is known and healthy
+#   fail:         the number is known and bad      -> abort: all traffic back to stable
+#   inconclusive: no number yet (no traffic)       -> pause: a human decides
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: fraud-canary-health
+  labels:
+    app.kubernetes.io/part-of: zero2ai
+spec:
+  args:
+    - name: service
+  metrics:
+    - name: error-ratio
+      interval: 30s
+      failureLimit: 1           # one bad reading is enough to stop
+      inconclusiveLimit: 4
+      successCondition: "len(result) > 0 && !isNaN(result[0]) && result[0] <= 0.01"
+      failureCondition: "len(result) > 0 && !isNaN(result[0]) && result[0] > 0.01"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring:9090
+          query: |
+            sum(rate(http_requests_total{namespace="zero2ai",service="{{args.service}}",role="canary",route="/predict",status=~"5.."}[1m]) or vector(0))
+            /
+            sum(rate(http_requests_total{namespace="zero2ai",service="{{args.service}}",role="canary",route="/predict"}[1m]))
+    - name: p95-latency
+      interval: 30s
+      failureLimit: 1
+      inconclusiveLimit: 4
+      successCondition: "len(result) > 0 && !isNaN(result[0]) && result[0] <= 0.3"
+      failureCondition: "len(result) > 0 && !isNaN(result[0]) && result[0] > 0.3"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring:9090
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="zero2ai",service="{{args.service}}",role="canary",route="/predict"}[1m])))

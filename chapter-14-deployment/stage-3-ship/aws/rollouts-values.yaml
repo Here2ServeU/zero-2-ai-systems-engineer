@@ -1,0 +1,13 @@
+# Argo Rollouts controller (chart argo-rollouts 2.43.12 = Argo Rollouts v1.10.2).
+# Two copies with leader election: if one node dies, releases keep moving.
+controller:
+  replicas: 2
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {memory: 256Mi}
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true           # rollout_info, analysis_run_info ... in Prometheus
+dashboard:
+  enabled: false              # no extra web UI to secure; use kubectl argo rollouts

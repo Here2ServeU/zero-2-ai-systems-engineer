@@ -1,531 +1,396 @@
-# Chapter 14 — Release changes without scary surprises
+# Chapter 14 — The Test Kitchen: new versions reach a few customers first
 
-> Matches Chapter 14 in the book.
+> Matches **Chapter 14** in the book. Block **8 of 12** on the [course map](../COURSE_MAP.md).
+> Milestone tag: `v0.14.0`. Ships the fraud API from [Chapter 11](../chapter-11-monitoring), judged
+> by its SLO, on the [Chapter 10](../chapter-10-kubernetes) platform.
 
-**Labels:** Phase 1 runs free on your laptop · Phases 2 and 3 need an account that may cost money · Needs the internet (Phases 2 and 3)
+| Stage | Label |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Runs free on your laptop** |
+| 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
+| 4. Harden it | **Needs an account that may cost money** |
 
 ---
+
+## The finished thing
+
+A new version of the fraud API goes out. It answers 1 in 5 customers with an error. Only the
+10% of customers it was tried on ever see it; the kitchen notices at the first check and sends
+everyone back to the old version. Nobody was paged.
+
+```text
+$ make bad
+[ 10% canary] serving the new version to 10% of customers
+  10% check 1: FAIL  errors 22.4% > 1.0%
+[  0% canary] ROLLED BACK: everyone is on the stable version again
+{"decision": "rolled_back", "failed_at": 10}
+```
+
+*(Shape of the output. Your request counts and percentages will differ from run to run.)*
+
+```text
+THE FRAUD-CHECK BANK                     blocks built: 8 of 12
+  [07] [08] [09] [10] [11] [12] [13] .... built
+  [14 Test kitchen]  <-- you are here (lit)
+  [15 Control room] ..................... next
+```
 
 ## The big idea (in plain words)
 
-Imagine you cooked a brand-new recipe for a big party. Would you serve it to all 100 guests
-right away? Probably not. You'd let a few guests taste it first. If they love it, you serve
-everyone. If they make a face, only a few people got the so-so dish, not the whole party.
-Releasing software safely works the same way.
+You wouldn't serve a brand-new recipe to all 100 guests at once. You'd give it to a few tables,
+watch their faces, and only then serve everyone. If they frown, only a few people had the bad
+dish, and the old recipe is still on the stove.
 
-There are three gentle tricks for this, and you'll try all three in this chapter:
+Releasing software safely works the same way:
 
-1. **Canary release** — let only a *small slice* of people try the new version first (like a
-   few guests tasting the new recipe). If it goes well, you let more people in.
-2. **Blue/green** — keep the *old* kitchen running while you test the *new* one. When the new
-   one is ready, you flip a switch so everyone uses it, and if it misbehaves, you flip the
-   switch right back to the old kitchen.
-3. **Feature flag** — a simple on/off **light switch** in your code. You can turn a new feature
-   on or off in an instant, without rebuilding anything.
+1. **Canary**: the new version serves a small share of customers first (10%, then 25%, 50%, 100%).
+2. **Analysis**: at every step, check the numbers that matter (errors, speed) for the new
+   version only, using the promise you already made (Chapter 11's SLO).
+3. **Automatic rollback**: one bad reading and everyone goes back to the old version.
+4. **Blue/green**: the other classic. Run the new version (green) next to the old one (blue), test
+   green with no customers on it, switch everyone at once, and switch back in one move if needed.
 
-Notice the theme: never bet everything at once, and always keep a fast way back.
-
-## The platform you are building
-
-In this chapter you build a **progressive delivery platform**: a way to release a new version to
-a few users first, grow it step by step, switch everyone over in one move, and **roll back
-instantly** if anything looks wrong. Companies like banks, shops and streaming services ship
-changes many times a day, and one bad release can cost millions or make the news, so they pay
-for systems that make releases boring and safe. The people who build them are called **Release
-Engineers**, **DevOps Engineers**, **Site Reliability Engineers (SREs)** and **Platform
-Engineers**.
-
-## How this builds on Chapter 13
-
-In Chapter 13 your platform learned to retrain the model and put each approved version on a
-numbered shelf (the MLflow model registry). But an approved model is only *approved*. Nobody is
-using it yet. Swapping the model inside a live fraud checker is a risky change: if the new
-version is wrong, every payment gets the wrong answer. This chapter is how you release a change
-like that safely.
-
-What carries over:
-
-- **Chapter 10's fraud API:** the cloud track runs the *same* fraud API image as Chapter 10,
-  built from [`../chapter-10-kubernetes/fraud-api`](../chapter-10-kubernetes/fraud-api), as two
-  copies. The only difference between them is two settings, `APP_VERSION` and `APP_COLOR`, so its
-  `/info` page tells you which copy answered.
-- **Chapter 10's platform:** the EKS cluster, the shared Helm chart (which already has
-  blue/green and canary switches built in), and the shared load balancer (ALB) on port 8014.
-- **Chapter 13's idea of a gate:** there, a model had to pass a quiz before it was kept. Here, a
-  release has to stay healthy before it gets more traffic, and Helm undoes a release that fails
-  its health checks.
-
-What is new:
-
-- Two copies running side by side (**blue** = today's version, **green** = the new one).
-- A **switch** that moves all traffic at once, and a **canary** that moves it a slice at a time.
-- **Instant rollback**, by hand or automatically.
+Chapter 13 produced a better model. This chapter is how that better model (or any change) reaches
+customers without betting the whole bank on it.
 
 ```text
-Your platform so far
-
-  Chapter 10 (platform)       Chapters 11-13                     Chapter 14 (new: release safely)
-  +-----------------------+   +----------------------------+    +---------------------------------+
-  | EKS cluster, Helm     |   | metrics + alerts (11)      |    | blue  = fraud API v1.0.0 (90%)  |
-  | chart, fraud API      |   | a guard that acts (12)     |    | green = fraud API v2.0.0 (10%)  |
-  | shared ALB  ----------|---|----------------------------|--->| canary split, switch, rollback  |
-  +-----------------------+   | retrain + model registry   |    +---------------------------------+
-                              | (13) -> a new version to   |
-                              |   release safely           |
-                              +----------------------------+
+              helm upgrade (new recipe)
+                       │
+                       ▼
+   stable v1 ████████████████████ 100%      Prometheus, canary pods only, every 30 s:
+   canary v2 ██ 25% ──▶ check ──┬── errors ≤ 1% and p95 ≤ 0.3 s → next step (50%, 75%, 100%)
+                                ├── worse                        → ABORT: 100% back to v1
+                                └── no data                      → PAUSE: a human decides
 ```
 
-## Your three phases
+## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
 
-| Phase | Where it runs | What you do | Cost |
-|---|---|---|---|
-| **Phase 1 — Build it on your laptop** (this page) | Your computer | Write a canary router, a feature flag and a blue/green switch, then run real blue and green copies of the fraud API in containers | Free |
-| **Phase 2 — Promote it to the cloud** ([cloud/README.md](cloud/README.md)) | AWS EKS | **2A:** blue/green with plain YAML and one switch. **2B:** the same with Helm, and rollback with one command | Costs money while the platform runs. Destroy it when done. |
-| **Phase 3 — Run it like a Fortune 500 company** ([cloud/PRODUCTION.md](cloud/PRODUCTION.md)) | AWS EKS | A real canary split by the load balancer, automatic rollback of a broken release, autoscaling and hardening, a runbook | Costs money while the platform runs. Destroy it when done. |
-
-You can stop after Phase 1 and still have learned the whole idea.
-
-## New words
-
-Look up anything else in the [GLOSSARY](../GLOSSARY.md).
-
-- **Release** — Handing a new version of your program to real users.
-- **Canary release** — Showing a new version to a tiny slice of users first, to catch problems
-  before everyone sees them. (Named after the canary birds miners once used to spot danger early.)
-- **Blue/green** — Keeping two copies (old "blue" and new "green") and switching traffic over
-  instantly, so you can switch back fast if needed.
-- **Feature flag** — An on/off switch in your code for turning features on or off without
-  rebuilding.
-- **Rollback** — Going back to the last version that worked.
-- **Deployment** — Putting your program where real people can use it.
-- **Model** — The "thinking" part of our app that looks at a payment and guesses *safe* or
-  *risk*.
-- **Environment variable** — A setting you hand to a program from the outside when it starts,
-  like `APP_COLOR=green`. Same program, different settings.
-
-## What you will build
-
-Four tiny Python files that, together, show all three safe-release tricks:
-
-- `models.py` — an **old** model we trust and a **new** model we're testing, side by side.
-- `router.py` — a traffic cop that sends only 1 in 5 visitors to the new model (the canary).
-- `feature_flag.py` — an on/off switch for the new model.
-- `switch.py` — a blue/green switch with a panic "undo" button.
-
-Then you'll run **real** blue and green copies of Chapter 10's fraud API in containers, and send
-a canary slice of visits to green.
+- **Progressive delivery**: releasing in small, checked steps instead of all at once.
+- **Canary**: the new version, given to a small share of customers first.
+- **Blue/green**: two full copies (old = blue, new = green); traffic switches between them at once.
+- **Analysis**: an automatic check of the canary's numbers at each step.
+- **Abort / rollback**: stop the release; customers go back to the stable version.
+- **Argo Rollouts**: a Kubernetes controller that runs canary and blue/green releases with analysis.
+- **Rollout**: Argo's replacement for a Deployment that knows how to release in steps.
+- **Feature flag**: an on/off switch in the code for one feature, flipped without a release.
 
 ---
 
-## Phase 1 — Build it on your laptop
+## Stage 1 — Build it locally
 
-Everything in Phase 1 is free and runs on your own computer.
+**Goal:** the whole release loop on your laptop: two versions, a router that splits customers, a
+Prometheus, and a conductor that moves traffic step by step and stops on bad news. Free.
 
-**You need:** Python 3 (check with `python3 --version`), and for the last step, Docker Desktop
-(from Chapter 06) and this repo downloaded on your computer.
+### SEE IT
 
-### Step 1 — Make a practice folder and a clean toolbox
+```text
+$ make good
+[ 10% canary] serving the new version to 10% of customers
+  10% check 1: PASS  46 requests, errors 0.0%, p95 0.012s
+[ 25% canary] serving the new version to 25% of customers
+  25% check 1: PASS  118 requests, errors 0.0%, p95 0.011s
+[ 50% canary] serving the new version to 50% of customers
+  50% check 1: PASS  231 requests, errors 0.0%, p95 0.013s
+[100% canary] PROMOTED: the new version serves everyone
+{"decision": "promoted", "steps": [10, 25, 50, 100]}
+```
 
-Open your **terminal** (in VS Code: **Terminal → New Terminal**) and type these one at a time:
+*(Shape of the output; your counts will differ.)*
+
+### UNDERSTAND IT
+
+| Piece | Job |
+|---|---|
+| `stage-1-local/docker-compose.yml` | stable v1 and canary v2 (Chapter 11's app), nginx router, Prometheus, a stream of customers |
+| `app/kitchen/router.py` | writes the nginx config: `split_clients` sends N% of requests to the canary |
+| `app/kitchen/prom.py` | asks Prometheus about `role="canary"` only: requests, errors, p95 |
+| `app/kitchen/analysis.py` | pass / fail / **inconclusive** (too few requests: don't guess) |
+| `app/kitchen/conductor.py` | the loop: set weight → wait → judge → next step, or roll back |
+
+This is the loop Argo Rollouts runs for you in Stage 4, written out so you can read every decision.
+
+### BUILD IT
+
+**Do it by hand first.** These are the commands `make local` and `make good` run:
 
 ```bash
-mkdir my-releases
-cd my-releases
-python3 -m venv venv && source venv/bin/activate
-pip install flask pandas
+cd chapter-14-deployment
+# 1. A router config that sends everyone to stable (0% canary).
+(cd app && python3 -c "from kitchen import router; print(router.render(0), end='')") > stage-1-local/router/nginx.conf
+# 2. Start both versions, the router, Prometheus and the customers.
+docker compose -f stage-1-local/docker-compose.yml up -d --build
+# 3. Who answers? The X-Kitchen header says. (All "stable" for now.)
+curl -s -D - -o /dev/null -X POST localhost:8014/predict -H 'Content-Type: application/json' \
+  -d '{"amount":42,"hour":14,"is_weekend":0,"amount_vs_avg":1,"is_large_txn":0,"is_late_night":0,"merch_txn_ct":12}' | grep -i x-kitchen
+# 4. Move 10% to the canary by hand, and make nginx re-read its config.
+(cd app && python3 -c "from kitchen import router; print(router.render(10), end='')") > stage-1-local/router/nginx.conf
+docker compose -f stage-1-local/docker-compose.yml exec -T router nginx -s reload
+# 5. Ask Prometheus the conductor's first question yourself (wait a minute first):
+curl -s 'localhost:9014/api/v1/query' --data-urlencode \
+  'query=sum(increase(http_requests_total{role="canary",route="/predict",status=~"5.."}[1m])) or vector(0)'
+# 6. Now let the conductor do steps 4-5 for every step, and judge.
+cd app && PROMETHEUS_URL=http://localhost:9014 ROUTER_CONF=../stage-1-local/router/nginx.conf \
+  RELOAD_CMD="docker compose -f ../stage-1-local/docker-compose.yml exec -T router nginx -s reload" \
+  python3 -m kitchen.conductor canary
 ```
 
-- `mkdir my-releases` makes a new, empty folder for your practice files, and `cd my-releases`
-  moves you into it.
-- The third line makes a **virtual environment** (a clean, private toolbox just for this
-  project) and turns it on. You'll see `(venv)` appear at the start of your prompt: that means
-  the toolbox is active.
-- The last line installs two helper tools the book uses in this chapter. (Today's four files
-  only need plain Python, so even if this step gives you trouble, Steps 2 to 5 still work.)
+Next time, `make local`, `make good`, `make bad`, `make slow` and `make bluegreen` do all of this for you.
 
-**What you should see:** your prompt now starts with `(venv)`, and `pip` prints a few lines
-ending in something like `Successfully installed flask-... pandas-...`.
+**You do:**
+1. `make bad` (v2 fails 20% of calls): at which step does it stop? How many customers saw it?
+2. `make slow` (v2 takes 400 ms): which check fails now?
+3. `make bluegreen GREEN_ERROR_RATE=0.2`: green passes its own test, gets 100%, then is switched
+   back. Why did the test with no customers not catch it? (Hint: 1 request vs hundreds.)
+4. `make split` after each run: who is serving now?
 
-> **On Windows:** if `source venv/bin/activate` doesn't work, use
-> `venv\Scripts\activate` instead, and type `python` wherever this page says `python3`.
+### CHECK IT
 
-> This repo's `chapter-14-deployment/src` folder already has finished copies of the four files.
-> Typing them yourself is how you really learn them. If you get stuck, compare with those.
+**Green result:** `make good` ends with `"decision": "promoted"` and `make bad` with
+`"decision": "rolled_back", "failed_at": 10`.
 
-### Step 2 — Create the four files
+### Stuck?
 
-In VS Code, open your `my-releases` folder, then make four new files and type in the code below.
+| You see | Fix |
+|---|---|
+| `INCONCLUSIVE only 0 requests` | Prometheus needs ~30 s of numbers after `make local`. Is `customers` running? `docker compose -f stage-1-local/docker-compose.yml ps` |
+| `Can't see the numbers ... Rolled back to be safe` | Prometheus isn't on :9014. Start the stack with `make local`. |
+| Port 8014/9014 in use | Change the left-hand port in `stage-1-local/docker-compose.yml` (and `PROMETHEUS_URL`). |
 
-**`models.py`** — the old recipe and the new recipe:
+### REMEMBER IT
 
-```python
-# models.py
-def old_model(data):
-    return 'safe'
+*Why does the conductor PAUSE, instead of promoting, when it has too little data?*
 
-def new_model(data):
-    if data.get('value', 0) > 50:
-        return 'risk'
-    return 'safe'
+---
+
+## Stage 2 — Make it cloud-ready
+
+**Goal:** the same loop described as Kubernetes files: the shared chart for the pods' recipe, an
+Argo **Rollout** for the steps, and an **AnalysisTemplate** with the same thresholds, all checked
+without a cluster.
+
+### SEE IT
+
+```text
+$ make check
+23 passed ... TOTAL 92%
+[OK] fraud-live renders with: stage-2-cloud-ready/values.yaml
+[OK] fraud-live renders with: ... stage-4-harden/values.yaml
+[OK] Stage 2/3 Rollout: chart recipe, role labels, a human promotes
+[OK] Stage 4 Rollout: background analysis from the first step
+[OK] Analysis thresholds match the laptop conductor (errors <= 1%, p95 <= 0.3 s)
+[OK] docker-compose.yml is valid
+Stage 2 checks: GREEN
 ```
 
-**What each line says, in plain words:**
+### UNDERSTAND IT
 
-- `old_model` is the safe, boring helper. No matter what you give it, it always answers
-  `'safe'`. Like an old cookie recipe that never fails.
-- `new_model` is the new helper we're testing. It peeks at a number called `value`. If that
-  number is bigger than 50, it says `'risk'`; otherwise it says `'safe'`.
+- **The chart makes the recipe, the Rollout cooks.** `stage-2-cloud-ready/values.yaml` sets
+  `replicaCount: 0`: the chart's Deployment is only the pod template. `stage-2-cloud-ready/rollout.yaml`
+  points at it with `workloadRef` and runs 4 pods. `helm upgrade` changes the recipe; the Rollout
+  notices and starts a canary. Why this design: [ADR 0001](docs/adr/0001-argo-rollouts-with-workloadref.md).
+- **Pods wear a badge.** The Rollout labels pods `role=stable` or `role=canary`;
+  `serviceMonitor.podTargetLabels: ["role"]` (new in shared chart 1.2.0) copies it onto every
+  metric, so Prometheus can answer "how is the canary doing?"
+- **One set of numbers.** `stage-2-cloud-ready/check_rollouts.py` fails `make check` if the
+  AnalysisTemplate's thresholds ever differ from `app/kitchen/analysis.py`'s.
+  ([ADR 0002](docs/adr/0002-analysis-thresholds-from-the-slo.md))
 
-**`router.py`** — the traffic cop that does the canary split:
+### BUILD IT
 
-```python
-# router.py
-import random
-from models import old_model, new_model
-
-usage = {'old':0, 'new':0}
-CANARY = 0.20
-
-def route_request(data):
-    if random.random() < CANARY:
-        usage['new'] += 1
-        return 'new_model', new_model(data)
-    usage['old'] += 1
-    return 'old_model', old_model(data)
-
-def get_usage_stats():
-    total = usage['old'] + usage['new'] or 1
-    return {
-        'old_pct': usage['old']/total*100,
-        'new_pct': usage['new']/total*100,
-        'total': total
-    }
-```
-
-**What each line says, in plain words:**
-
-- `usage = {'old':0, 'new':0}` — two tally counters, both starting at zero, to count who got
-  which model.
-- `CANARY = 0.20` — the canary slice: `0.20` means 20 out of every 100 visitors (1 in 5) get
-  the new model. The other 80 get the old, trusted one.
-- `route_request` rolls a dice with `random.random()` (a random number between 0 and 1). If it
-  lands under `0.20`, this visitor gets the **new** model; otherwise the **old** one. Either
-  way, it adds 1 to the matching tally.
-- `get_usage_stats` does the math and reports what percent went old, what percent went new, and
-  the total number of visitors. (`or 1` stops it dividing by zero before anyone has visited.)
-
-**`feature_flag.py`** — the on/off light switch:
-
-```python
-# feature_flag.py
-USE_NEW_MODEL = False
-
-def toggle_new_model():
-    global USE_NEW_MODEL
-    USE_NEW_MODEL = not USE_NEW_MODEL
-    state = 'ON' if USE_NEW_MODEL else 'OFF'
-    print(f'New model: {state}')
-
-def is_new_model_enabled():
-    return USE_NEW_MODEL
-```
-
-**What each line says, in plain words:**
-
-- `USE_NEW_MODEL = False` — the switch starts in the **OFF** position. The new model is hidden
-  for now.
-- `toggle_new_model` is the finger that flips the switch: OFF becomes ON, ON becomes OFF. It
-  prints the new state so you can see it. (`global` lets the function change the switch that
-  lives outside it.)
-- `is_new_model_enabled` just looks at the switch and answers `True` (ON) or `False` (OFF).
-
-**`switch.py`** — the blue/green switch with an undo button:
-
-```python
-# switch.py
-ACTIVE_ENV = 'blue'
-
-def get_active():
-    return ACTIVE_ENV
-
-def switch_environment():
-    global ACTIVE_ENV
-    ACTIVE_ENV = 'green' if ACTIVE_ENV=='blue' else 'blue'
-    print(f'Switched to: {ACTIVE_ENV}')
-
-def rollback():
-    global ACTIVE_ENV
-    ACTIVE_ENV = 'blue'
-    print('Rolled back to previous stable (blue)')
-```
-
-**What each line says, in plain words:**
-
-- `ACTIVE_ENV = 'blue'` — "blue" is the safe, old copy that people are using right now.
-- `get_active` simply tells you which copy is live.
-- `switch_environment` flips the two copies: if blue is live it makes green live, and the other
-  way around.
-- `rollback` is the emergency **undo** button: it always jumps straight back to blue, the copy
-  we trust.
-
-Save all four files (Ctrl+S, or Cmd+S on Mac).
-
-### Step 3 — Watch the canary (1 in 5 gets the new model)
-
-Make sure your terminal is in your `my-releases` folder (the one that holds these four files),
-with `(venv)` showing. Then run:
+**Do it by hand first.** The main commands `make check` runs:
 
 ```bash
-python -c "import router; [router.route_request({'value':99}) for _ in range(100)]; print(router.get_usage_stats())"
+cd chapter-14-deployment
+python3 -m venv .venv && .venv/bin/pip install -r app/requirements-dev.txt
+(cd app && ../.venv/bin/ruff check . && ../.venv/bin/pytest)
+helm template fraud-live ../chapter-10-kubernetes/helm/zero2ai-app -n zero2ai \
+  -f stage-2-cloud-ready/values.yaml --set image.repository=example/metrics-api --set image.tag=check \
+  | kubeconform -strict -summary -ignore-missing-schemas
+.venv/bin/python stage-2-cloud-ready/check_rollouts.py \
+  stage-2-cloud-ready/rollout.yaml stage-4-harden/rollout.yaml stage-4-harden/analysis-template.yaml
 ```
 
-This one line sends 100 pretend visitors through the traffic cop, then prints the tally.
+Next time, `make check` does all of this for you.
 
-**What you should see:** something close to this (your exact numbers will wobble a little
-because of the dice roll):
+**You do:** change `max_error_ratio` in `app/kitchen/analysis.py` to `0.05` and run `make check`.
+What stops you? Put it back.
 
-```
-{'old_pct': 80.0, 'new_pct': 20.0, 'total': 100}
-```
+### CHECK IT
 
-About 80% got the old model and about 20% got the new one: exactly the canary slice we set.
-You might see 78/22 or 84/16; that's normal randomness.
+**Green result:** `Stage 2 checks: GREEN`.
 
-### Step 4 — Flip the feature flag
+### REMEMBER IT
 
-From the same folder, run:
+*`helm upgrade` says "deployed" after 5 seconds. Is the new version serving customers yet?*
+
+---
+
+## Stage 3 — Ship it
+
+**Goal:** Argo Rollouts on EKS. A new version goes to 1 of 4 pods (25% of customers), then
+**waits for you** at each step.
+
+### BUILD IT (AWS, the main path)
+
+The Chapter 10 platform must be up (`cd ../chapter-10-kubernetes && make platform-up`). Install
+the kubectl plugin: [Argo Rollouts kubectl plugin](https://argo-rollouts.readthedocs.io/en/stable/installation/#kubectl-plugin-installation).
+The fraud API image is Chapter 11's `metrics-api` (`make ship` builds it if it's missing).
+
+**Do it by hand first.** These are the commands `make ship`, `make release` and `make promote` run:
 
 ```bash
-python -c "import feature_flag as f; f.toggle_new_model(); print(f.is_new_model_enabled())"
+aws eks update-kubeconfig --name zero2ai-eks-dev --region us-east-1
+# 1. The controller: two copies, pinned chart version.
+helm upgrade --install argo-rollouts argo-rollouts --repo https://argoproj.github.io/argo-helm \
+  --version 2.43.12 -n argo-rollouts --create-namespace -f stage-3-ship/aws/rollouts-values.yaml --wait
+# 2. The recipe (0 copies) and a door on the platform ALB, port 8014, your IP only.
+IMAGE=$(cat ../.zero2ai/dev/metrics-api.image)          # written by Chapter 11's make build
+CHART=../chapter-10-kubernetes/helm/zero2ai-app
+helm upgrade --install fraud-live $CHART -n zero2ai \
+  -f stage-2-cloud-ready/values.yaml -f stage-3-ship/aws/values.yaml \
+  --set image.repository=${IMAGE%:*} --set image.tag=${IMAGE##*:} \
+  --set "ingress.allowedCidrs[0]=$(curl -s https://checkip.amazonaws.com)/32" --set env.APP_VERSION=v1 --wait
+# 3. The Rollout takes over the pods.
+kubectl -n zero2ai apply -f stage-2-cloud-ready/rollout.yaml
+kubectl argo rollouts -n zero2ai status fraud-live
+# 4. A new version = a new recipe. Helm is done in seconds; the Rollout pauses at 25%.
+helm upgrade fraud-live $CHART -n zero2ai --reuse-values --set env.APP_VERSION=v2 --wait
+kubectl argo rollouts -n zero2ai get rollout fraud-live
+# 5. You looked, it's fine: next step. (Twice more, then it finishes by itself.)
+kubectl argo rollouts -n zero2ai promote fraud-live
 ```
 
-This flips the switch once, then asks whether the new model is now on.
+Next time, `make ship`, `make traffic`, `make release VERSION=v2`, `make watch` and `make promote`
+do all of this for you.
 
-**What you should see:**
+**You do:** `make release VERSION=v3 BROKEN=bad`, then look at the error rate in Grafana (Chapter
+11's dashboard, or Prometheus: `sum by (role) (rate(http_requests_total{service="fraud-live",status=~"5.."}[1m]))`).
+You're the analysis now: `make abort`. Then `make undo` to put the recipe back.
 
-```
-New model: ON
-True
-```
+### BUILD IT (Azure or Google Cloud alternative)
 
-The new model is now turned on, instantly, with no rebuilding. That's the magic of a feature
-flag.
+Argo Rollouts is plain Kubernetes: same controller, same files. Only the registry and (in
+Stage 4) the Prometheus address change:
+[stage-3-ship/azure/README.md](stage-3-ship/azure/README.md) ·
+[stage-3-ship/gcp/README.md](stage-3-ship/gcp/README.md).
 
-### Step 5 — Switch and roll back (blue/green)
+| Idea | AWS (main) | Azure | Google Cloud |
+|---|---|---|---|
+| Release controller | Argo Rollouts | same | same |
+| Traffic split | pod count behind the ALB | pod count, or exact % via NGINX/SMI | pod count, or exact % via Gateway API |
+| Analysis numbers | in-cluster Prometheus | in-cluster or Azure Monitor managed Prometheus | Google Managed Prometheus |
+| Managed alternative | CodeDeploy (ECS, Lambda) | Container Apps revisions | Cloud Deploy canary |
 
-From the same folder, run:
+### CHECK IT
+
+**Green result:** after `make release`, `make watch` shows `Paused` at step 1 with one canary pod;
+`make promote` moves it on, and it ends `Healthy` with all pods on v2.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `unknown command "argo"` | Install the kubectl plugin (link above). |
+| Release never starts | The recipe didn't change. `helm get values fraud-live -n zero2ai`. |
+| ALB address doesn't answer | First time takes 2–4 minutes; your IP may have changed (re-run `make ship`). |
+
+### REMEMBER IT
+
+*With 4 pods, what's the smallest share of customers a canary can get here? How would you get 1%?*
+
+---
+
+## Stage 4 — Harden it
+
+**Goal:** no human at each step. Prometheus judges the canary the whole way, one bad reading
+aborts, and the fleet stays safe while it happens.
+
+### UNDERSTAND IT
+
+| Quality | What changes | Where |
+|---|---|---|
+| **Reliable** | Background analysis from step 1 (errors ≤ 1%, p95 ≤ 0.3 s, canary pods only); `failureLimit: 1` → abort; no data 4× → pause | `stage-4-harden/analysis-template.yaml`, `rollout.yaml` |
+| **Reliable** | `progressDeadlineAbort`: a canary whose pods never get ready is aborted after 10 minutes | `stage-4-harden/rollout.yaml` |
+| **Highly available** | `maxUnavailable: 0`; PDB `minAvailable: 2`; pods spread across zones; controller runs 2 copies | `stage-4-harden/values.yaml`, `rollouts-values.yaml` |
+| **Secure** | NetworkPolicy (ALB, namespace, Prometheus only); door limited to your IP; no Argo dashboard to expose | `stage-4-harden/values.yaml` |
+| **Observable** | Every release = an AnalysisRun with each reading; controller metrics in Prometheus | `kubectl get analysisrun`, [runbook](docs/runbook.md) |
+| **Cost-efficient** | Canary adds 1 pod (`maxSurge: 1`), not a second fleet | [cost](docs/cost.md) |
+
+### BUILD IT
+
+**Do it by hand first.** `make harden` runs (same terminal as Stage 3):
 
 ```bash
-python -c "import switch as s; s.switch_environment(); s.rollback()"
+helm upgrade fraud-live $CHART -n zero2ai -f stage-2-cloud-ready/values.yaml -f stage-3-ship/aws/values.yaml \
+  -f stage-4-harden/values.yaml --set image.repository=${IMAGE%:*} --set image.tag=${IMAGE##*:} \
+  --set "ingress.allowedCidrs[0]=$(curl -s https://checkip.amazonaws.com)/32" \
+  --set "networkPolicy.allowCidrs[0]=$(aws ec2 describe-vpcs --vpc-ids $(aws eks describe-cluster --name zero2ai-eks-dev --query cluster.resourcesVpcConfig.vpcId --output text) --query 'Vpcs[0].CidrBlock' --output text)" \
+  --set env.APP_VERSION=v1 --wait
+kubectl -n zero2ai apply -f stage-4-harden/analysis-template.yaml
+kubectl -n zero2ai apply -f stage-4-harden/rollout.yaml
 ```
 
-This flips from blue to green, then immediately hits the undo button to return to blue.
-
-**What you should see:**
-
-```
-Switched to: green
-Rolled back to previous stable (blue)
-```
-
-You just moved everyone to the new "green" kitchen and then snapped them back to the safe
-"blue" one in a single step. That fast way back is what makes releases feel safe instead of
-scary.
-
-### Step 6 — Pack it in a container: real blue and green copies
-
-So far, "blue" and "green" were just words in a variable. Now let's run two **real** copies of a
-real app, side by side, the way the cloud will. We'll use the fraud API from Chapter 10 (it
-checks payments for fraud). Its `/info` page reports two **environment variables**:
-`APP_VERSION` and `APP_COLOR`. So we can start the *same* image twice with different settings,
-and each copy will tell us who it is.
-
-Make sure **Docker Desktop** is running. Then, from this repo's **`chapter-14-deployment`**
-folder (not your practice folder), build the image:
+Next time, `make harden` does this for you. Then:
 
 ```bash
-docker build -t zero2ai-fraud-api:v1.0 ../chapter-10-kubernetes/fraud-api
+make traffic                            # customers for 10 minutes: analysis needs numbers
+make release VERSION=v2                 # healthy: 25% → 50% → 75% → 100% with no human
+make release VERSION=v3 BROKEN=bad      # 20% errors: Degraded (aborted) after the first readings
+kubectl -n zero2ai get analysisrun      # the evidence: error-ratio Failed
+make undo                               # recipe back to v2
 ```
 
-- `-t zero2ai-fraud-api:v1.0` gives the image a name and a version tag.
-- `../chapter-10-kubernetes/fraud-api` is the folder with the Dockerfile (`..` means "go up one
-  folder").
+**You do:** `make release VERSION=v4` **without** `make traffic` first (wait 10 minutes for the old
+traffic to end). What happens, and why is that the right behaviour?
 
-**What you should see:** Docker works through the recipe (the `pip install` step takes a minute
-the first time) and finishes with a line like
-`naming to docker.io/library/zero2ai-fraud-api:v1.0`.
+### CHECK IT
 
-Now start **two copies** of the same image, from any folder:
+**Green result:** the healthy release reaches `Healthy` by itself, and the broken one ends
+`Degraded` with an AnalysisRun whose `error-ratio` metric `Failed`, while customers stayed on v2.
+
+### Clean up
 
 ```bash
-docker run -d --name fraud-blue  -p 5001:5000 -e APP_VERSION=1.0.0 -e APP_COLOR=blue  zero2ai-fraud-api:v1.0
-docker run -d --name fraud-green -p 5002:5000 -e APP_VERSION=2.0.0 -e APP_COLOR=green zero2ai-fraud-api:v1.0
+make down
+make down-controller
+cd ../chapter-10-kubernetes && make platform-down
 ```
 
-- `-d` runs the copy in the background, so you get your terminal back.
-- `--name fraud-blue` gives the copy a name you can use later.
-- `-p 5001:5000` connects door **5001** on your laptop to door 5000 inside the box. Green uses
-  door **5002**, so the two don't bump into each other.
-- `-e APP_COLOR=blue` hands the copy a setting. This is the only thing that differs.
+### Stuck?
 
-**What you should see:** each command prints one long ID, like `ff330f09099a...`.
+| You see | Fix |
+|---|---|
+| Release pauses with `Inconclusive` | No traffic. `make traffic`, then `make promote` once you've seen healthy numbers. |
+| AnalysisRun `Error`: `connection refused` | Prometheus address: `kubectl -n monitoring get svc kube-prometheus-stack-prometheus`. |
+| Pods stuck `Pending` mid-release | The extra canary pod doesn't fit; the Cluster Autoscaler adds a node in 2–3 minutes. |
 
-Wait about 5 seconds (each copy trains its small model when it starts), then ask each one who
-it is:
+### REMEMBER IT
 
-```bash
-curl http://localhost:5001/info
-curl http://localhost:5002/info
-```
+*Name the three outcomes of an analysis reading and what the Rollout does after each.*
 
-**What you should see:**
+---
 
-```
-{"author":"Rev Dr Emmanuel Naweji","color":"blue","name":"Zero2AI Fraud API","program":"Zero2AI","version":"1.0.0"}
-{"author":"Rev Dr Emmanuel Naweji","color":"green","name":"Zero2AI Fraud API","program":"Zero2AI","version":"2.0.0"}
-```
+## Try it yourself
 
-Same image, two copies, two answers. That's blue/green for real: the new version (green) is
-running and healthy *before* anyone is sent to it. You can also open
-http://localhost:5001/info and http://localhost:5002/info in your browser.
+1. **A feature flag.** Add `NEW_RULES_ENABLED` to Chapter 11's app: when off, `/predict` ignores a
+   new rule. Ship it off, then turn it on for the canary only (`--set env.NEW_RULES_ENABLED=true`).
+   What's the difference between a flag and a canary?
+2. **Compare with stable.** Change the analysis to fail when the canary's error ratio is more than
+   2× stable's. When is that better than a fixed 1%?
+3. **Blue/green in the cloud.** Rewrite `stage-4-harden/rollout.yaml` with `strategy.blueGreen`
+   (`activeService`, `previewService`, `prePromotionAnalysis`). What extra Service do you need?
 
-> **On Windows PowerShell,** type `curl.exe` instead of `curl`.
+## What you just learned
 
-Now let's be the traffic cop for real. Go back to your **`my-releases`** folder and make one more
-file, **`canary_visits.py`**. It's `router.py`'s dice roll, but each visit goes to a real copy:
+- **Progressive delivery**: canary steps, blue/green switches, and why both keep the old version warm.
+- **Automated analysis** with SLO numbers, and why "no data" must mean **pause**, not promote.
+- **Argo Rollouts** with `workloadRef`: keep your Helm chart, add a release brain.
+- Labelling pods by role and copying the label into metrics, so you can measure **only the canary**.
 
-```python
-# canary_visits.py
-import random, json, urllib.request
-
-CANARY = 0.20
-counts = {'blue': 0, 'green': 0}
-
-for _ in range(20):
-    port = 5002 if random.random() < CANARY else 5001
-    with urllib.request.urlopen(f'http://localhost:{port}/info') as reply:
-        counts[json.load(reply)['color']] += 1
-
-print(counts)
-```
-
-- `port = 5002 if random.random() < CANARY else 5001` — 1 visit in 5 goes to green's door, the
-  rest to blue's.
-- `urllib.request.urlopen(...)` visits the page, like `curl` does. `json.load(...)['color']`
-  reads which color answered.
-
-Run it from your `my-releases` folder:
-
-```bash
-python canary_visits.py
-```
-
-**What you should see:** something like `{'blue': 16, 'green': 4}`. The numbers wobble each run,
-but most visits go to blue.
-
-**Roll back the canary:** change `CANARY = 0.20` to `CANARY = 0.0` and run it again. You'll see
-`{'blue': 20, 'green': 0}`: nobody is sent to green any more, and green is still running if you
-want to try again. Change it to `1.0` and everyone goes to green: that's the full switch.
-
-When you're done, stop and remove both copies (from any folder):
-
-```bash
-docker rm -f fraud-blue fraud-green
-```
-
-**What you should see:** the two names, `fraud-blue` and `fraud-green`, printed back.
-
-**What's still missing?** On your laptop, *you* had to pick the door (5001 or 5002) for every
-visit. Real users all use one address. In Phase 2, Kubernetes gives you that single front door
-and lets you flip it from blue to green with one command. In Phase 3, the cloud's load balancer
-does the 90/10 canary split for you.
-
-### Try it yourself
-
-All of these are run from your `my-releases` folder, with `(venv)` showing.
-
-- **Change the canary percentage.** In `router.py`, change `CANARY = 0.20` to `0.50`, save,
-  and run the Step 3 command again. Now about half the visitors should get the new model.
-- **Flip the flag twice.** Run
-  `python -c "import feature_flag as f; f.toggle_new_model(); f.toggle_new_model(); print(f.is_new_model_enabled())"`.
-  You'll see `New model: ON`, then `New model: OFF`, then `False`. Now run the Step 4 command
-  twice in a row: both times it says `ON` and `True`. Why? Each `python -c` is a brand-new
-  program that starts with the switch OFF. A flag kept in memory is forgotten when the program
-  stops. That's why real feature flags live *outside* the code, as settings, like the
-  `APP_COLOR` setting you passed with `-e` in Step 6.
-- **Try a small payment through the new model.** Run
-  `python -c "from models import new_model; print(new_model({'value': 10}))"`. Because 10 is
-  not over 50, it prints `safe`. Now try `{'value': 99}` and watch it say `risk`.
-- **Roll back from green.** Run
-  `python -c "import switch as s; s.switch_environment(); print(s.get_active()); s.rollback(); print(s.get_active())"`.
-  You'll see `Switched to: green`, `green`, `Rolled back to previous stable (blue)`, `blue`.
-
-### If something breaks
-
-- **`ModuleNotFoundError: No module named 'models'`** (or `router`, `switch`, `feature_flag`) →
-  You're not in the folder that holds the four files, or a file isn't named exactly right (for
-  example `models.py.txt`). Use `cd` to move into `my-releases` and check with `ls` (or `dir` on
-  Windows).
-- **`ModuleNotFoundError: No module named 'flask'`** → Your toolbox (venv) isn't active, or
-  Step 1 didn't finish. Re-run `source venv/bin/activate` (you should see `(venv)`), then
-  `pip install flask pandas`.
-- **`command not found: python`** → Try `python3` instead, or re-check that your venv is
-  active.
-- **The canary percent looks off (like 15% or 26%)** → That's fine. The dice roll is random,
-  so 100 visitors won't split *exactly* 80/20. Send more visitors (change `range(100)` to
-  `range(1000)`) and it lands much closer to 20%.
-- **`SyntaxError`** → A typo. Most often a missing quote `'` or parenthesis `)`. Compare your
-  file to the example, character by character.
-- **On Windows, the `python -c "..."` lines give strange errors** → Use the VS Code terminal or
-  Command Prompt, and keep the outer quotes as double quotes `"` and the inner ones as single
-  quotes `'`, exactly as shown.
-- **`Cannot connect to the Docker daemon`** → Docker Desktop isn't running. Start it, wait for
-  the whale icon to settle, and try again.
-- **`docker build` says `unable to prepare context` or `path not found`** → You're not in this
-  repo's `chapter-14-deployment` folder, so `../chapter-10-kubernetes/fraud-api` doesn't exist
-  from where you are. `cd` into `chapter-14-deployment` and try again.
-- **`Conflict. The container name "/fraud-blue" is already in use`** → An old copy is still
-  there. Remove it with `docker rm -f fraud-blue fraud-green`, then run the two `docker run`
-  lines again.
-- **`Bind for 0.0.0.0:5001 failed: port is already allocated`** → Something else is using that
-  door. Pick other doors, for example `-p 5011:5000` and `-p 5012:5000`, and use the same numbers
-  in the `curl` commands and in `canary_visits.py`.
-- **`curl: (7) Failed to connect` or `Connection reset by peer`, or `canary_visits.py` shows
-  `ConnectionRefusedError`** → The copies are still starting. Wait 5 seconds and try again. Still
-  failing? Run `docker ps` (both should say `Up`) and `docker logs fraud-blue` (it should end with
-  `Running on http://...:5000`).
-- **Both copies say `"color":"blue"`** → The `-e APP_COLOR=green` part is missing from the green
-  command. Remove the copies and run the two `docker run` lines again, exactly as shown.
-
-### What you learned in Phase 1
-
-- A **canary release** lets only a small slice of users try a new version first, so problems
-  stay small.
-- **Blue/green** keeps an old copy and a new copy side by side, with an instant flip *and* an
-  instant way back.
-- A **feature flag** is an on/off switch you can flip in a snap, without rebuilding. Kept only
-  in memory it's forgotten on restart, so real flags are settings.
-- The **same image** can run as blue and green, told apart only by **environment variables**.
-- Together these let you **deploy** changes without scary surprises: there's always a fast path
-  back to safety.
-
-## Phase 2 and Phase 3
-
-You just ran blue and green copies on your laptop and did the canary dice roll by hand. Next,
-let the cloud do it with real traffic on **AWS EKS**:
-
-1. Build the shared cloud platform once: [../chapter-10-kubernetes/PLATFORM.md](../chapter-10-kubernetes/PLATFORM.md).
-2. **Phase 2 — Promote it to the cloud:** [cloud/README.md](cloud/README.md). Blue/green with
-   one switch, first with plain YAML, then with Helm and one-command rollback.
-3. **Phase 3 — Run it like a Fortune 500 company:** [cloud/PRODUCTION.md](cloud/PRODUCTION.md).
-   A canary split by the load balancer, automatic rollback, a runbook.
-
-> **Costs money.** The cloud platform costs roughly **$0.10/hour** plus servers and load
-> balancers. Get permission if the AWS account isn't yours, and **destroy everything when you
-> finish** (every guide ends with a one-line teardown).
+**Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
 ## Where to next
 
-[Chapter 15 — Dashboards you can watch (Grafana)](../chapter-15-dashboards/README.md). You'll turn
-your program's numbers into live charts you can watch like a car dashboard, which is exactly how
-you'd watch a canary before giving it more traffic.
+[Chapter 15 — Watch the whole bank on one screen (Dashboards)](../chapter-15-dashboards): the
+control room that shows every block you've built, including releases in progress.
