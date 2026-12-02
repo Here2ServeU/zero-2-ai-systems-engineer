@@ -28,6 +28,9 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 - **Shared chart 1.2.0** (backward-compatible): `serviceMonitor.podTargetLabels`.
 - New CI workflow `ch13-15-ci.yml`.
 
+### Fixed (Batch 3)
+- Chapters 13 and 15 Stage 1: compose values containing `: ` are quoted (`docker compose config` failed).
+
 ### Removed (Batch 3)
 - `chapter-13-retraining/cloud/` and the single-file scripts and workflow example;
   `chapter-14-deployment/cloud/` and `src/`; `chapter-15-dashboards/cloud/` and the single-file app.
