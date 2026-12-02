@@ -116,12 +116,17 @@ container that sends two requests every half second.
 
 ### BUILD IT
 
+**Do it by hand first.** These are the commands `make local` runs:
+
 ```bash
 cd chapter-11-monitoring
-make tools
-make local
-curl -s localhost:8000/metrics | grep '^http_requests_total'
+python3 stage-2-cloud-ready/render_rules.py > stage-1-local/rules.generated.yaml   # SLO rules for the laptop Prometheus
+docker compose -f stage-1-local/docker-compose.yml up -d --build                  # app, Prometheus, Grafana, Jaeger, traffic
+WAIT_SECONDS=120 bash ../chapter-07-terraform/tests/smoke.sh http://localhost:8000
+curl -s localhost:8000/metrics | grep '^http_requests_total'                      # the app's own numbers
 ```
+
+Next time, `make local` does this for you (`make tools` checks your tools first).
 
 **You should see** lines like
 `http_requests_total{method="POST",route="/predict",status="200"} 412.0`.
@@ -134,6 +139,10 @@ SLO*. Find the red line on *Error ratio vs. SLO* (7.2%: the page threshold) and 
 `POST /predict` with two child steps, `validate` and `model.predict`, each with its own time.
 
 **You do: break it, watch it, fix it.**
+
+By hand, a drill is just the same app restarted with a practice knob turned up:
+`CHAOS_ERROR_RATE=0.2 docker compose -f stage-1-local/docker-compose.yml up -d metrics-api`
+(`make fix` sets it back to 0). The alerts are in Prometheus at http://localhost:9090/alerts.
 
 ```bash
 make break        # 20% of /predict calls now fail
@@ -208,9 +217,18 @@ Prometheus job label is `metrics-api`, the same as on your laptop.
 
 Install `promtool` (it comes with Prometheus: `brew install prometheus`) and `helm`.
 
+**Do it by hand first.** The main commands `make check` runs:
+
 ```bash
-make check
+python3 -m venv .venv && .venv/bin/pip install -r app/requirements-dev.txt pyyaml
+(cd app && ../.venv/bin/ruff check . && ../.venv/bin/pytest && ../.venv/bin/pip-audit -r requirements.txt)
+promtool check rules stage-1-local/rules.generated.yaml               # do the rules parse?
+promtool test rules stage-2-cloud-ready/tests/slo-rules.test.yaml     # do they fire when they should?
+helm template metrics-api ../chapter-10-kubernetes/helm/zero2ai-app -f stage-2-cloud-ready/values.yaml \
+  --set image.repository=example/metrics-api --set image.tag=check | kubeconform -strict -summary -ignore-missing-schemas
 ```
+
+Next time, `make check` does all of this for you (and renders every stage's values).
 
 **You do:** change `0.005` to `0.01` (a 99% SLO) in **one** alert in `slo-rules.yaml`, run
 `make rules check`, and read which scenario now fails and why. Put it back.
@@ -255,11 +273,26 @@ metrics-api release (zero2ai namespace)
 
 Build the platform first if it isn't running (`cd ../chapter-10-kubernetes && make platform-up`).
 
+**Do it by hand first.** The main commands behind `make build`, `make ship` and `make test`
+(`stage-3-ship/aws/cloud.sh`):
+
 ```bash
-make build
-make ship
-make test
+aws eks update-kubeconfig --name zero2ai-eks-dev --region us-east-1
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+IMAGE=$ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/zero2ai-dev/metrics-api:$(git rev-parse --short HEAD)
+aws ecr get-login-password | docker login --username AWS --password-stdin "${IMAGE%%/*}"
+docker build --platform linux/amd64 -t "$IMAGE" app && docker push "$IMAGE"
+helm upgrade --install metrics-api ../chapter-10-kubernetes/helm/zero2ai-app -n zero2ai \
+  -f stage-2-cloud-ready/values.yaml -f stage-3-ship/aws/values.yaml -f stage-2-cloud-ready/slo-rules.yaml \
+  --set-file grafanaDashboard.json=stage-2-cloud-ready/dashboard.json \
+  --set image.repository="${IMAGE%:*}" --set image.tag="${IMAGE##*:}" \
+  --set "ingress.allowedCidrs[0]=$(curl -s https://checkip.amazonaws.com)/32" --wait --atomic
+helm test metrics-api -n zero2ai --logs
+kubectl -n zero2ai get servicemonitor,prometheusrule metrics-api      # how Prometheus finds the app and its rules
 ```
+
+Next time, `make build ship test` does all of this for you (and asks Prometheus whether it's
+really scraping the app).
 
 **You should see** `Prometheus is collecting metrics-api`, then the rule names
 (`sli:predict_errors:ratio_rate5m`, ..., `FraudApiDown`).
@@ -316,6 +349,11 @@ Steps: [stage-3-ship/azure/README.md](stage-3-ship/azure/README.md) ·
 | **Safe change** | `--atomic` releases; `helm rollback` is step 2 of every page | `cloud.sh`, [runbook](docs/runbook.md) |
 
 ### BUILD IT
+
+By hand, `make harden` is Stage 3's `helm upgrade` with `-f stage-4-harden/values.yaml` and
+`--set "networkPolicy.allowCidrs[0]=<the VPC range>"` added. `make drill` is
+`helm upgrade metrics-api ... --reuse-values --set env.CHAOS_ERROR_RATE=0.2` plus a `curl` loop
+in a pod; `make undrill` is `helm rollback metrics-api -n zero2ai`.
 
 ```bash
 make harden

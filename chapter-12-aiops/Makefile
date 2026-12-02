@@ -19,8 +19,10 @@ export ENV
 
 .PHONY: help venv demo watch-local check image build ship run harden load pause resume down
 
-help: ## List the commands
+help: ## List the commands (README.md shows the commands behind each one)
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
+	@echo ""
+	@echo "  First time? Follow 'Do it by hand first' in README.md for each stage, then use these."
 
 venv:
 	@test -x $(PY)/python || python3 -m venv $(VENV)

@@ -36,8 +36,10 @@ endif
 
 .PHONY: help tools local local-down check fmt rehearse rehearse-down backend state ship smoke harden down down-state
 
-help: ## List the commands
+help: ## List the commands (README.md shows the commands behind each one)
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
+	@echo ""
+	@echo "  First time? Follow 'Do it by hand first' in README.md for each stage, then use these."
 
 tools: ## Check the tools this chapter needs
 	@for t in $(TF) docker curl; do \

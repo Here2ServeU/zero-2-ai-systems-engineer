@@ -23,8 +23,10 @@ GITHUB_REPOSITORY ?= $(shell git config --get remote.origin.url | sed -E 's#^(gi
 
 .PHONY: help tools local local-down check tf-check backend ship variables release verify harden down
 
-help: ## List the commands
+help: ## List the commands (README.md shows the commands behind each one)
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
+	@echo ""
+	@echo "  First time? Follow 'Do it by hand first' in README.md for each stage, then use these."
 
 tools: ## Check the tools this chapter needs
 	@for t in python3 docker git; do if command -v $$t >/dev/null; then echo "  ok      $$t"; else echo "  MISSING $$t"; fi; done

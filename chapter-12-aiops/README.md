@@ -116,10 +116,15 @@ The brain and the rulebook don't touch the network, so they're tested with made-
 
 ### BUILD IT
 
+**Do it by hand first.** These are the commands `make demo` runs:
+
 ```bash
 cd chapter-12-aiops
-make demo
+python3 -m venv .venv && .venv/bin/pip install -r app/requirements-dev.txt   # a private toolbox
+cd app && ../.venv/bin/python -m aiops.demo && cd ..                          # four made-up nights
 ```
+
+Next time, `make demo` does this for you.
 
 **We do: real numbers.** Start Chapter 11's laptop stack, then point the guard at it. On the
 laptop it reads the app's own signals (requests per second and p95 latency), because there's no
@@ -128,6 +133,13 @@ Kubernetes to ask for CPU:
 ```bash
 (cd ../chapter-11-monitoring && make local)
 make watch-local
+```
+
+By hand, `make watch-local` is one run of the watcher, pointed at your laptop Prometheus:
+
+```bash
+cd app && PROMETHEUS_URL=http://localhost:9090 SIGNALS=app LOOKBACK_MINUTES=10 MODE=report \
+  ../.venv/bin/python -m aiops.watcher | python3 -m json.tool; cd ..
 ```
 
 **You should see** one JSON report with your real request rate. Outside a cluster the guard can
@@ -183,10 +195,18 @@ Stage 2 checks: GREEN
 
 ### BUILD IT
 
+**Do it by hand first.** The main commands `make check` and `make image` run:
+
 ```bash
-make check
-make image          # optional: docker build, then run the demo inside the container
+(cd app && ../.venv/bin/ruff check . && ../.venv/bin/pytest && ../.venv/bin/pip-audit -r requirements.txt)
+helm template aiops ../chapter-10-kubernetes/helm/zero2ai-app \
+  -f stage-2-cloud-ready/values.yaml -f stage-4-harden/values.yaml \
+  --set image.repository=example/aiops --set image.tag=check -s templates/rbac.yaml   # read the Role: named objects only
+docker build -t zero2ai-aiops:ch12-local app && docker run --rm zero2ai-aiops:ch12-local
 ```
+
+Next time, `make check` (every stage's render + the "no wildcards in RBAC" check) and
+`make image` do this for you.
 
 **You do:** in `app/tests/test_guardrails.py`, change `approval_above=4` in `ACT` to `10` and run
 `make check`. Which test fails, and what promise did it protect? Put it back.
@@ -209,11 +229,25 @@ make image          # optional: docker build, then run the demo inside the conta
 
 The Chapter 10 platform must be up (`cd ../chapter-10-kubernetes && make platform-up`).
 
+**Do it by hand first.** The main commands behind `make build`, `make ship` and `make run`
+(`stage-3-ship/aws/cloud.sh`):
+
 ```bash
-make build
-make ship        # also deploys Chapter 11's metrics-api if it isn't running
-make run         # run the guard now instead of waiting for the schedule
+aws eks update-kubeconfig --name zero2ai-eks-dev --region us-east-1
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+IMAGE=$ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/zero2ai-dev/aiops:$(git rev-parse --short HEAD)
+aws ecr get-login-password | docker login --username AWS --password-stdin "${IMAGE%%/*}"
+docker build --platform linux/amd64 -t "$IMAGE" app && docker push "$IMAGE"
+helm upgrade --install aiops ../chapter-10-kubernetes/helm/zero2ai-app -n zero2ai \
+  -f stage-2-cloud-ready/values.yaml -f stage-3-ship/aws/values.yaml \
+  --set image.repository="${IMAGE%:*}" --set image.tag="${IMAGE##*:}" --wait --atomic
+kubectl -n zero2ai create job aiops-now --from=cronjob/aiops            # don't wait for the schedule
+kubectl -n zero2ai wait --for=condition=complete job/aiops-now --timeout=3m
+kubectl -n zero2ai logs job/aiops-now | python3 -m json.tool             # its one-line report
 ```
+
+Next time, `make build`, `make ship` (which also deploys Chapter 11's `metrics-api` if it isn't
+running) and `make run` do all of this for you.
 
 **You should see** a report with `"mode": "report"` and real **CPU %** and **Memory %** readings
 (from cAdvisor and kube-state-metrics), and **no** change to `metrics-api`.
@@ -260,6 +294,11 @@ Prometheus endpoint change: [stage-3-ship/azure/README.md](stage-3-ship/azure/RE
 | **Cost-efficient** | The cap and approval line bound how much it can add | same |
 
 ### BUILD IT
+
+By hand, `make harden` is the same `helm upgrade` with `-f stage-4-harden/values.yaml` added.
+The kill switch is one ConfigMap: `make pause` is
+`kubectl -n zero2ai create configmap aiops-control --from-literal=paused=true`, and `make resume`
+deletes it.
 
 ```bash
 make harden

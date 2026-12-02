@@ -123,13 +123,20 @@ make tools
 kubectl get nodes          # every node: Ready
 ```
 
-**2. Deploy** (the script checks your laptop, builds `chapter-09-cicd/app`, loads the image into
-the cluster, applies both files, and waits):
+**2. Deploy. Do it by hand first.** These are the main commands `make local`
+(`scripts/local-up.sh`) and `make local-test` run:
 
 ```bash
-make local
-make local-test
+docker build -t zero2ai-fraud-api:ch10-local ../chapter-09-cicd/app      # Chapter 09's app
+kind load docker-image zero2ai-fraud-api:ch10-local --name zero2ai       # copy it into the cluster (kind)
+kubectl apply -f stage-1-local/deployment.yaml -f stage-1-local/service.yaml
+kubectl rollout status deployment/zero2ai-fraud-api --timeout=180s       # wait for 2 Ready copies
+kubectl port-forward service/zero2ai-fraud-svc 8080:80 &                 # a tunnel to the Service
+curl -s localhost:8080/ready; kill %1
 ```
+
+On Docker Desktop the image is already visible to the cluster, so skip `kind load` (the script
+works out which you have). Next time, `make local` and `make local-test` do all of this for you.
 
 **We do: the self-healing trick.**
 
@@ -197,11 +204,22 @@ validates the result against the Kubernetes schema (`kubeconform`).
 
 Install `helm` (`brew install helm`) and, optionally, `kubeconform`.
 
+**Do it by hand first.** The main commands `make check` and `make local-helm` run:
+
 ```bash
-make check
-make local-helm          # helm upgrade --install, helm test, then the same curl checks
-helm history fraud-api   # revision 1
+CHART=helm/zero2ai-app
+helm lint $CHART -f stage-2-cloud-ready/values.yaml --set image.repository=example/fraud-api --set image.tag=check
+helm template fraud-api $CHART -f stage-2-cloud-ready/values.yaml \
+  --set image.repository=example/fraud-api --set image.tag=check \
+  | kubeconform -strict -summary -ignore-missing-schemas          # every object matches Kubernetes' schema
+helm upgrade --install fraud-api $CHART -f stage-2-cloud-ready/values.yaml \
+  -f stage-2-cloud-ready/values-local.yaml --wait                 # the SAME chart, on your laptop
+helm test fraud-api --logs
+helm history fraud-api                                            # revision 1
 ```
+
+Next time, `make check` and `make local-helm` do all of this for you (`make check` renders every
+stage's values, not just Stage 2's).
 
 **We do: roll back.** Change `replicaCount: 2` to `3` in `stage-2-cloud-ready/values.yaml`,
 `make local-helm` again (revision 2), then `helm rollback fraud-api 1` and watch it return to 2
@@ -251,12 +269,35 @@ The platform is **shared** by Chapters 10–18: build it once per session, destr
 You need Chapter 07's AWS login (`export AWS_PROFILE=zero2ai-tf`) plus `kubectl`, `helm`, and
 `terraform` (`bash scripts/check-tools.sh` checks them all).
 
+**Do it by hand first.** These are the main commands the four targets run (`make platform-up`
+is `scripts/platform-up.sh`; the others are `stage-3-ship/aws/cloud.sh`):
+
 ```bash
-make platform-up       # ~20 minutes*. Read each plan, type yes.
-make build             # build + push to ECR
-make ship              # helm upgrade --install --atomic
-make test              # tunnel, helm test, then the platform load balancer
+# make platform-up: the state bucket, then two Terraform stacks (~20 minutes*; read each plan)
+terraform -chdir=terraform/backend init && terraform -chdir=terraform/backend apply
+BUCKET=$(terraform -chdir=terraform/backend output -raw state_bucket)
+for stack in eks eks-addons; do
+  terraform -chdir=terraform/$stack init -reconfigure -backend-config=environments/dev.tfbackend -backend-config="bucket=$BUCKET"
+  terraform -chdir=terraform/$stack apply -var-file=environments/dev.tfvars
+done
+aws eks update-kubeconfig --name zero2ai-eks-dev --region us-east-1
+# make build: an x86 image (the nodes are x86, even if your laptop isn't), pushed to ECR
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+IMAGE=$ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/zero2ai-dev/fraud-api:$(git rev-parse --short HEAD)
+aws ecr get-login-password | docker login --username AWS --password-stdin "${IMAGE%%/*}"
+docker build --platform linux/amd64 -t "$IMAGE" ../chapter-09-cicd/app && docker push "$IMAGE"
+# make ship: the chart, a door on the platform ALB (:8010) for your IP only; --atomic undoes a failure
+helm upgrade --install fraud-api helm/zero2ai-app -n zero2ai --create-namespace \
+  -f stage-2-cloud-ready/values.yaml -f stage-3-ship/aws/values.yaml \
+  --set image.repository="${IMAGE%:*}" --set image.tag="${IMAGE##*:}" \
+  --set "ingress.allowedCidrs[0]=$(curl -s https://checkip.amazonaws.com)/32" --wait --atomic
+# make test: inside the cluster, then through the load balancer
+helm test fraud-api -n zero2ai --logs
+curl -s "http://$(kubectl -n zero2ai get ingress fraud-api -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'):8010/health"
 ```
+
+Next time, `make platform-up`, `make build`, `make ship` and `make test` do all of this for you
+(with checks and waits around each step).
 
 **You should see** `[OK] Stage 3 checks passed: http://k8s-zero2ai-....elb.amazonaws.com:8010/health`.
 Open that address in your browser. `make urls` lists every platform address (Grafana too).
@@ -356,6 +397,16 @@ make harden
 ```bash
 make harden-policy      # installs Kyverno 3.9.2 and the policy for YOUR repository
 make test4
+```
+
+By hand, `make harden` is Stage 3's `helm upgrade` with `-f stage-4-harden/values.yaml` added, your
+signed image, and `--set "networkPolicy.allowCidrs[0]=<the VPC range>"`. `make harden-policy` is:
+
+```bash
+helm upgrade --install kyverno kyverno --repo https://kyverno.github.io/kyverno/ --version 3.9.2 \
+  -n kyverno --create-namespace -f stage-4-harden/kyverno-values.yaml --wait
+sed "s#__GITHUB_REPOSITORY__#<you>/<repo>#g" stage-4-harden/policies/require-signed-images.yaml | kubectl apply -f -
+kubectl wait --for=condition=Ready clusterpolicy/require-signed-fraud-api --timeout=2m
 ```
 
 **You should see** the safety nets listed, copies on nodes in different zones, and

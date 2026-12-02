@@ -34,8 +34,10 @@ endif
 
 .PHONY: help tools local chaos-local local-down fmt check backend ship smoke load chaos harden down
 
-help: ## List the commands
+help: ## List the commands (README.md shows the commands behind each one)
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
+	@echo ""
+	@echo "  First time? Follow 'Do it by hand first' in README.md for each stage, then use these."
 
 tools: ## Check the tools this chapter needs
 	@for t in $(TF) docker curl; do \

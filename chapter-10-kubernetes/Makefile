@@ -27,8 +27,10 @@ export ENV
 .PHONY: help tools cluster local local-test heal local-down check local-helm local-helm-down \
         platform-up platform-down build ship test harden harden-policy test4 down urls
 
-help: ## List the commands
+help: ## List the commands (README.md shows the commands behind each one)
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
+	@echo ""
+	@echo "  First time? Follow 'Do it by hand first' in README.md for each stage, then use these."
 
 tools: ## Check the tools each stage needs
 	@for t in docker kubectl; do if command -v $$t >/dev/null; then echo "  ok      $$t"; else echo "  MISSING $$t"; fi; done

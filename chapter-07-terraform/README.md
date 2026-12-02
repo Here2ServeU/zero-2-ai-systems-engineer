@@ -182,7 +182,8 @@ built". Terraform sees that link and builds the image first.
 
 `outputs.tf` prints the URL when Terraform finishes.
 
-**3. Run the four commands** (we do it together; `make local` runs the first three):
+**3. Do it by hand first.** These are the commands `make local` runs (plus `plan`, so you can
+preview before you build):
 
 ```bash
 cd stage-1-local
@@ -190,8 +191,10 @@ terraform init      # downloads the Docker provider (once per folder)
 terraform plan      # preview: "Plan: 2 to add, 0 to change, 0 to destroy."
 terraform apply     # type yes
 cd ..
-bash tests/smoke.sh http://localhost:5000
+bash tests/smoke.sh http://localhost:5000      # does the API answer?
 ```
+
+Next time, `make local` does all of this for you (and `make local-down` runs `terraform destroy`).
 
 **You do:** change `image_tag` without touching `main.tf`:
 
@@ -296,11 +299,20 @@ brew install tflint                 # Mac. Windows/WSL: see github.com/terraform
 is a fake AWS that answers instantly and costs nothing. Each `run` block plans the module and
 checks something, for example that the disk is encrypted.
 
-**4. Run all the checks:**
+**4. Do it by hand first.** These are the main commands `make check` runs:
 
 ```bash
-make check
+terraform fmt -recursive -check -diff .                       # is every file formatted?
+cd stage-2-cloud-ready/modules/app-server
+terraform init -backend=false && terraform validate           # does the code make sense? (make: every folder)
+terraform test                                                # the unit tests, against a fake AWS
+cd ../../..
+CFG="$PWD/stage-2-cloud-ready/.tflint.hcl"
+tflint --init --config "$CFG" && (cd stage-3-ship/aws && tflint --config "$CFG")   # the spell-checker
+checkov -d . --framework terraform --quiet --compact          # the security scanner
 ```
+
+Next time, `make check` does all of this for you, in every Terraform folder of the chapter.
 
 **You do:** prove a test protects you. In `modules/app-server/main.tf`, change
 `http_tokens = "required"` to `"optional"`. Run `make check`. The `secure_defaults` test fails
@@ -391,16 +403,28 @@ export AWS_PROFILE=zero2ai-tf
 make state          # type yes
 ```
 
+By hand, that's: `cd stage-3-ship/aws/bootstrap-state && terraform init && terraform apply && cd -`.
+
 **You should see** `state_bucket = "zero2ai-tfstate-123456789012-us-east-1"` (your own account
 number).
 
-**3. Ship it:**
+**3. Ship it. Do it by hand first.** These are the commands `make ship CLOUD=aws` runs:
 
 ```bash
-make ship CLOUD=aws
+MY_IP=$(curl -s https://checkip.amazonaws.com)                       # only you may reach the server
+BUCKET=$(terraform -chdir=stage-3-ship/aws/bootstrap-state output -raw state_bucket)
+printf 'bucket = "%s"\nkey = "ch07/dev/terraform.tfstate"\nregion = "us-east-1"\nuse_lockfile = true\nencrypt = true\n' \
+  "$BUCKET" > stage-3-ship/aws/backend.hcl                          # where this environment's state lives
+cd stage-3-ship/aws
+terraform init -reconfigure -backend-config=backend.hcl
+terraform apply -var-file=dev.tfvars -var="allowed_http_cidrs=[\"$MY_IP/32\"]"   # read the plan, type yes
+cd ../..
+WAIT_SECONDS=360 bash tests/smoke.sh "$(terraform -chdir=stage-3-ship/aws output -raw api_url)"
 ```
 
-What this does, step by step (the Makefile prints each command):
+Next time, `make ship CLOUD=aws` does all of this for you (it prints each command as it runs).
+
+What happened, step by step:
 
 1. Looks up your public IP, so only you can reach the server.
 2. Writes `stage-3-ship/aws/backend.hcl` (which bucket and key hold this environment's state).
@@ -534,10 +558,21 @@ new module, `stage-4-harden/modules/guardrails`, that Stage 3 switches on with
 
 ### BUILD IT
 
+**Do it by hand first.** `make harden` is Stage 3's commands with the prod settings file and
+its own state key:
+
 ```bash
 export TF_VAR_alert_email="you@example.com"     # where alarms go; never commit it
-make harden                                       # same as: make ship CLOUD=aws ENV=prod
+BUCKET=$(terraform -chdir=stage-3-ship/aws/bootstrap-state output -raw state_bucket)
+printf 'bucket = "%s"\nkey = "ch07/prod/terraform.tfstate"\nregion = "us-east-1"\nuse_lockfile = true\nencrypt = true\n' \
+  "$BUCKET" > stage-3-ship/aws/backend.hcl                          # prod gets its own state file
+cd stage-3-ship/aws
+terraform init -reconfigure -backend-config=backend.hcl
+terraform apply -var-file=../../stage-4-harden/prod.tfvars -var="allowed_http_cidrs=[\"$(curl -s https://checkip.amazonaws.com)/32\"]"
+cd ../..
 ```
+
+Next time, `make harden` does all of this for you (same as `make ship CLOUD=aws ENV=prod`).
 
 1. Open the email from AWS and click **Confirm subscription**. No click, no alarm emails.
 2. **Console → CloudWatch → Alarms**: three alarms. They show *Insufficient data* for a few

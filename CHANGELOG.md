@@ -22,8 +22,9 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
   catalog of real metrics, every query syntax-checked by promtool, loaded read-only on the laptop
   and through the Grafana sidecar on the cluster. A Platform & Cost dashboard with a unit cost
   (per 1,000 fraud checks); Stage 4 adds OpenCost and unit-tested alerts for the control room itself.
-- **Every stage of Chapters 13-15 opens BUILD IT with "Do it by hand first"**: the commands each
-  `make` target runs. (Chapters 07-12 and 16-18 get the same in the next batch.)
+- **"Do it by hand first" in every four-stage chapter (07-15)**: each stage's BUILD IT shows the
+  real commands its `make` targets run, then "Next time, `make <target>` does this for you".
+  `make help` points to it. (Chapters 16-18 get it when they move to four stages.)
 - **Shared chart 1.2.0** (backward-compatible): `serviceMonitor.podTargetLabels`.
 - New CI workflow `ch13-15-ci.yml`.
 

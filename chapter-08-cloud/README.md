@@ -118,11 +118,16 @@ Docker's DNS answers with all three copies.
 
 ### BUILD IT
 
+**Do it by hand first.** These are the commands `make local` runs:
+
 ```bash
 cd chapter-08-cloud
-make tools
-make local
+docker compose -f stage-1-local/docker-compose.yml up -d --build    # front door + 3 tellers
+WAIT_SECONDS=90 bash ../chapter-07-terraform/tests/smoke.sh http://localhost:8080
 ```
+
+Next time, `make local` does this for you (`make tools` first checks you have everything,
+`make local-down` stops it all).
 
 **You should see** the image build, then two `PASS` lines from `http://localhost:8080`.
 
@@ -218,11 +223,19 @@ failed `/health`, not just when the machine is off.
 **3. Read the tests** in `modules/*/tests/`. `prod_has_one_nat_per_az` proves three NAT gateways
 and three routes; `servers_only_trust_the_front_door` proves the firewall chain.
 
-**4. Run everything:**
+**4. Do it by hand first.** These are the main commands `make check` runs:
 
 ```bash
-make check
+terraform fmt -recursive -check -diff .
+(cd stage-2-cloud-ready/modules/network  && terraform init -backend=false && terraform test)
+(cd stage-2-cloud-ready/modules/web-tier && terraform init -backend=false && terraform test)
+docker compose -f stage-1-local/docker-compose.yml config -q          # is the Stage 1 file valid?
+CFG="$PWD/stage-2-cloud-ready/.tflint.hcl"
+tflint --init --config "$CFG" && (cd stage-3-ship/aws && tflint --config "$CFG")
+checkov -d . --framework terraform --quiet --compact
 ```
+
+Next time, `make check` does all of this for you, plus `terraform validate` in every folder.
 
 **You do:** break the firewall chain. In `web-tier/main.tf`, replace
 `referenced_security_group_id = aws_security_group.alb.id` in `app_from_alb` with
@@ -255,9 +268,20 @@ security group?*
 You need Chapter 07's setup: `export AWS_PROFILE=zero2ai-tf` and its state bucket
 (`make state` in `chapter-07-terraform`, once).
 
+**Do it by hand first.** These are the commands `make ship CLOUD=aws` runs:
+
 ```bash
-make ship CLOUD=aws
+BUCKET=$(terraform -chdir=../chapter-07-terraform/stage-3-ship/aws/bootstrap-state output -raw state_bucket)
+printf 'bucket = "%s"\nkey = "ch08/dev/terraform.tfstate"\nregion = "us-east-1"\nuse_lockfile = true\nencrypt = true\n' \
+  "$BUCKET" > stage-3-ship/aws/backend.hcl
+cd stage-3-ship/aws
+terraform init -reconfigure -backend-config=backend.hcl
+terraform apply -var-file=dev.tfvars -var="allowed_http_cidrs=[\"$(curl -s https://checkip.amazonaws.com)/32\"]"
+cd ../..
+WAIT_SECONDS=600 bash ../chapter-07-terraform/tests/smoke.sh "$(terraform -chdir=stage-3-ship/aws output -raw api_url)"
 ```
+
+Next time, `make ship CLOUD=aws` does all of this for you. What happened:
 
 1. Writes `backend.hcl` (state at `ch08/dev/terraform.tfstate` in the Chapter 07 bucket).
 2. Shows the plan. **Read it:** about 30 resources: the VPC, 4 subnets, route tables, the ALB, its
@@ -272,11 +296,21 @@ make ship CLOUD=aws
 - **EC2 → Load Balancers**: the ALB. **Target groups → Targets**: two *healthy* servers in two AZs.
 - **EC2 → Auto Scaling groups → zero2ai-ch08-dev-asg → Activity**: the two launches.
 
-**Then break it on purpose:**
+**Then break it on purpose.** By hand, `make chaos` is: steady traffic in the background, then
+terminate one healthy server:
 
 ```bash
-make chaos
+URL=$(terraform -chdir=stage-3-ship/aws output -raw api_url)
+ASG=$(terraform -chdir=stage-3-ship/aws output -raw asg_name)
+bash tests/load-loop.sh "$URL" 120 &                       # a visitor every 0.2 s for 2 minutes
+sleep 10
+VICTIM=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG" \
+  --query 'AutoScalingGroups[0].Instances[?HealthStatus==`Healthy`].InstanceId | [0]' --output text)
+aws ec2 terminate-instances --instance-ids "$VICTIM" >/dev/null
+wait                                                       # read the failed: count
 ```
+
+Next time, `make chaos` does this for you.
 
 It sends a request every 0.2 seconds for 2 minutes, and terminates a healthy server after 10
 seconds. **You should see** `failed: 0`. Then watch the replacement arrive in **Activity**
@@ -361,10 +395,21 @@ watching. Same Stage 3 stack.
 
 ### BUILD IT
 
+**Do it by hand first.** `make harden` is Stage 3's commands with prod's settings file and its own
+state key:
+
 ```bash
 export TF_VAR_alert_email="you@example.com"
-make harden
+BUCKET=$(terraform -chdir=../chapter-07-terraform/stage-3-ship/aws/bootstrap-state output -raw state_bucket)
+printf 'bucket = "%s"\nkey = "ch08/prod/terraform.tfstate"\nregion = "us-east-1"\nuse_lockfile = true\nencrypt = true\n' \
+  "$BUCKET" > stage-3-ship/aws/backend.hcl
+cd stage-3-ship/aws
+terraform init -reconfigure -backend-config=backend.hcl
+terraform apply -var-file=../../stage-4-harden/prod.tfvars -var="allowed_http_cidrs=[\"$(curl -s https://checkip.amazonaws.com)/32\"]"
+cd ../..
 ```
+
+Next time, `make harden` does this for you (same as `make ship CLOUD=aws ENV=prod`).
 
 1. Confirm the SNS email subscription. While the first servers are still booting (up to 10
    minutes*), *healthy-hosts-low* may fire once and then clear. That's expected on a brand-new stack.

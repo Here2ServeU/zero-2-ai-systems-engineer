@@ -114,14 +114,18 @@ The Chapter 06 app worked, but it wasn't ready for a robot or a cloud. Here's wh
 
 ### BUILD IT
 
-**1. Run the app:**
+**1. Run the app. Do it by hand first.** These are the commands `make local` runs:
 
 ```bash
 cd chapter-09-cicd
-make tools
-make local
-docker logs zero2ai-ch09 --tail 3
+docker build -t zero2ai-fraud-api:ch09-local app                       # the cloud-ready image
+docker run -d --name zero2ai-ch09 -p 8000:8000 -e APP_VERSION=ch09-local zero2ai-fraud-api:ch09-local
+WAIT_SECONDS=60 bash ../chapter-07-terraform/tests/smoke.sh http://localhost:8000
+docker logs zero2ai-ch09 --tail 3                                      # one JSON line per request
 ```
+
+Next time, `make local` does this for you (`make tools` first checks your tools; `make local-down`
+removes the container).
 
 **You should see** two `PASS` lines, then log lines like
 `{"ts": "...", "level": "INFO", "msg": "request", "req_id": "...", "path": "/predict", "status": 200, "ms": 4.2}`.
@@ -129,11 +133,22 @@ docker logs zero2ai-ch09 --tail 3
 **2. Read one test** in `app/tests/test_api.py`, for example `test_bad_values_are_explained`.
 Each row in `@pytest.mark.parametrize` is one bad input and the message the API must give back.
 
-**3. Run the robot's checklist yourself:**
+**3. Run the robot's checklist yourself. Do it by hand first.** These are the main commands
+`make check` (`stage-1-local/check.sh`) runs, the same ones the robot runs:
 
 ```bash
-make check
+python3 -m venv .venv && .venv/bin/pip install -r app/requirements-dev.txt
+cd app
+../.venv/bin/ruff check .                      # bugs and security smells
+../.venv/bin/ruff format --check .             # one style for everyone
+../.venv/bin/pytest                            # the tests, with coverage
+../.venv/bin/pip-audit -r requirements.txt     # known vulnerabilities in dependencies
+cd ..
+gitleaks detect --source .. --no-banner --redact          # no secrets committed (optional tool)
+docker build -t zero2ai-fraud-api:ch09-local app && grype zero2ai-fraud-api:ch09-local --fail-on high
 ```
+
+Next time, `make check` does all of this for you.
 
 The first run creates a private Python toolbox in `.venv` (a few minutes*). Optional extras that
 `make check` uses if you install them: `gitleaks`, `actionlint`, `grype` (all via `brew install`).
@@ -276,19 +291,33 @@ Read [ADR 0002](docs/adr/0002-oidc-no-stored-cloud-keys.md) for the trade-offs.
 
 You need Chapter 07's AWS setup (`export AWS_PROFILE=zero2ai-tf`) and state bucket.
 
-**1. Check the Terraform first (free):**
+**1. Check the Terraform first (free). Do it by hand first:**
 
 ```bash
-make tf-check
+terraform fmt -recursive -check -diff .
+cd stage-3-ship/aws && terraform init -backend=false && terraform validate && terraform test && cd ../..
 ```
+
+Next time, `make tf-check` does this for you (plus tflint and checkov if installed).
 
 **You should see** `6 passed`: the tests that guard the trust policies.
 
-**2. Create the roles and registry:**
+**2. Create the roles and registry. Do it by hand first.** These are the commands `make ship` runs:
 
 ```bash
-make ship
+REPO=$(git config --get remote.origin.url | sed -E 's#^(git@github.com:|https://github.com/)##; s#\.git$##')
+echo "Only this repository will be trusted: $REPO"          # must be YOUR fork
+BUCKET=$(terraform -chdir=../chapter-07-terraform/stage-3-ship/aws/bootstrap-state output -raw state_bucket)
+printf 'bucket = "%s"\nkey = "ch09/terraform.tfstate"\nregion = "us-east-1"\nuse_lockfile = true\nencrypt = true\n' \
+  "$BUCKET" > stage-3-ship/aws/backend.hcl
+cd stage-3-ship/aws
+terraform init -reconfigure -backend-config=backend.hcl
+terraform apply -var="github_repository=$REPO" -var="state_bucket=$BUCKET"
+terraform output -json github_variables                     # the values GitHub needs
+cd ../..
 ```
+
+Next time, `make ship` does all of this for you.
 
 It prints `Only this repository will be trusted: <you>/<repo>`. Check that's **your fork**, then
 read the plan and type `yes`. At the end it prints the GitHub variables:
@@ -306,11 +335,15 @@ TF_STATE_BUCKET=zero2ai-tfstate-123456789012-us-east-1
 by itself). Use the `gh variable set` line `make ship` printed, or **Settings → Secrets and variables
 → Actions → Variables → New repository variable**, once per line.
 
-**4. Release:**
+**4. Release.** By hand, `make release` is two GitHub CLI commands: start the workflow, then
+watch the newest run:
 
 ```bash
-make release
+gh workflow run ch09-release-aws.yml --ref main
+gh run watch "$(gh run list --workflow ch09-release-aws.yml --limit 1 --json databaseId -q '.[0].databaseId')"
 ```
+
+Next time, `make release` does this for you.
 
 **You should see** the run finish, and in **ECR → zero2ai/fraud-api** an image tagged
 `sha-<first 12 characters of the commit>`. The run's **Summary** shows the image and digest.
@@ -394,6 +427,11 @@ gh auth login                 # once
 make harden                   # solo: 0 required reviews. Teams: REVIEWS=1 make harden
 ```
 
+By hand, `make harden` runs `bash stage-4-harden/protect-main.sh`. Open it before you run it: it
+is three GitHub API calls, `gh api -X PUT repos/<you>/<repo>/branches/main/protection` (required
+checks, no force-push, no deleting `main`) and `gh api -X PUT repos/<you>/<repo>/environments/<name>`
+for `aws-release` and `aws-dev` (who may approve a deploy).
+
 Check **Settings → Branches** (a rule for `main`) and **Settings → Environments** (`aws-release`,
 `aws-dev` with you as reviewer).
 
@@ -406,6 +444,17 @@ Check **Settings → Branches** (a rule for `main`) and **Settings → Environme
 brew install cosign            # once (Windows/WSL: see docs.sigstore.dev)
 aws ecr get-login-password | docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com
 make verify IMAGE=123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-1a2b3c4d5e6f
+```
+
+By hand, `make verify` (`stage-4-harden/verify-image.sh`) asks three questions:
+
+```bash
+IMAGE=123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-YOUR_COMMIT
+WHO="^https://github.com/<you>/<repo>/.github/workflows/ch09-release-aws.yml@refs/heads/main$"
+ISSUER=https://token.actions.githubusercontent.com
+cosign verify --certificate-identity-regexp "$WHO" --certificate-oidc-issuer "$ISSUER" "$IMAGE"          # signed by our workflow?
+cosign verify-attestation --type spdxjson --certificate-identity-regexp "$WHO" --certificate-oidc-issuer "$ISSUER" "$IMAGE"   # signed list of contents?
+gh attestation verify "oci://$IMAGE" --repo <you>/<repo>                                                  # built here, by GitHub?
 ```
 
 **You should see** three `PASS` lines and `Verified:`.
