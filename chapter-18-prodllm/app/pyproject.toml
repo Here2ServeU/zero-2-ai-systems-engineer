@@ -1,0 +1,27 @@
+[project]
+name = "zero2ai-frontdoor"
+version = "1.0.0"
+description = "Zero2AI open-for-business sign: the assistant's public front door (Chapter 18)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, B: likely bugs, S: security, UP: modern Python
+select = ["E", "F", "I", "B", "S", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"] # assert is how pytest checks things
+# A pattern reads best on one line, even a long one.
+"frontdoor/guardrails.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --cov=frontdoor --cov-report=term-missing"
+
+[tool.coverage.run]
+# demo and loadtest are run against a live stack (make demo / make load), not in unit tests.
+omit = ["frontdoor/demo.py", "frontdoor/loadtest.py"]

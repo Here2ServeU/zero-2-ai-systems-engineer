@@ -1,0 +1,6 @@
+# The front door: Flask + gunicorn, httpx to ask the library, redis client (Valkey), Prometheus numbers.
+flask==3.1.3
+gunicorn==27.0.1
+httpx==0.29.0
+redis==8.2.0
+prometheus-client==0.26.0

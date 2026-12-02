@@ -121,4 +121,5 @@ def create_app(
 
 def main() -> Flask:  # gunicorn entry point: rag.api:main()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # one JSON line per request is enough
     return create_app()

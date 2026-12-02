@@ -1,0 +1,34 @@
+# The questions Argo Rollouts asks Prometheus about the canary front door.
+# Same rules as Chapter 14: fail -> abort to stable; no data -> pause for a human.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: assistant-canary-health
+  labels:
+    app.kubernetes.io/part-of: zero2ai
+spec:
+  metrics:
+    - name: error-ratio
+      interval: 30s
+      failureLimit: 1
+      inconclusiveLimit: 4
+      successCondition: "len(result) > 0 && !isNaN(result[0]) && result[0] <= 0.02"
+      failureCondition: "len(result) > 0 && !isNaN(result[0]) && result[0] > 0.02"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring:9090
+          query: |
+            sum(rate(frontdoor_requests_total{namespace="zero2ai",service="prod-llm",role="canary",outcome=~"upstream_error|timeout|store_error"}[1m]) or vector(0))
+            /
+            sum(rate(frontdoor_requests_total{namespace="zero2ai",service="prod-llm",role="canary",outcome=~"answered|refused|cached|upstream_error|timeout|store_error"}[1m]))
+    - name: p95-latency
+      interval: 30s
+      failureLimit: 1
+      inconclusiveLimit: 4
+      successCondition: "len(result) > 0 && !isNaN(result[0]) && result[0] <= 8"
+      failureCondition: "len(result) > 0 && !isNaN(result[0]) && result[0] > 8"
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.monitoring:9090
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate(frontdoor_request_duration_seconds_bucket{namespace="zero2ai",service="prod-llm",role="canary"}[1m])))

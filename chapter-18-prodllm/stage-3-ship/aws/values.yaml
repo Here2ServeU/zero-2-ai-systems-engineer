@@ -1,0 +1,16 @@
+# Stage 3 (AWS): open for business, carefully.
+#  - A door on the platform load balancer, port 8018, your IP only (make ship sets it)
+#    AND an API key on every request.
+#  - The key HASHES come from Secrets Manager (zero2ai/<env>/frontdoor-api-keys, made by
+#    `make keys`) through External Secrets. Nobody's real key is stored anywhere in AWS.
+ingress:
+  enabled: true
+  port: 8018
+  healthcheckPath: /health
+
+externalSecret:
+  enabled: true
+  region: us-east-1
+  remoteKey: zero2ai/dev/frontdoor-api-keys
+  keys: ["API_KEYS_JSON"]
+  refreshInterval: 15m        # a revoked key stops working within 15 minutes (+ a restart)

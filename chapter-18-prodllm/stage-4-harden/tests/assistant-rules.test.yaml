@@ -1,0 +1,61 @@
+# promtool test rules (make check extracts the rules to assistant-rules.plain.yaml first).
+rule_files: [assistant-rules.plain.yaml]
+evaluation_interval: 1m
+
+tests:
+  - name: 20% errors burn the budget fast; client mistakes don't count
+    interval: 1m
+    input_series:
+      - series: 'frontdoor_requests_total{job="prod-llm",outcome="answered"}'
+        values: "0+80x70"
+      - series: 'frontdoor_requests_total{job="prod-llm",outcome="upstream_error"}'
+        values: "0+20x70"
+      - series: 'frontdoor_requests_total{job="prod-llm",outcome="rate_limited"}'
+        values: "0+500x70"
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: AssistantErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "The assistant is burning its monthly error budget 14x too fast"
+              runbook: "chapter-18-prodllm/docs/runbook.md#assistanterrorbudgetfastburn"
+  - name: thousands of rejected callers alone are not an outage
+    interval: 1m
+    input_series:
+      - series: 'frontdoor_requests_total{job="prod-llm",outcome="answered"}'
+        values: "0+100x70"
+      - series: 'frontdoor_requests_total{job="prod-llm",outcome="upstream_error"}'
+        values: "0+0x70"
+      - series: 'frontdoor_requests_total{job="prod-llm",outcome="budget_exceeded"}'
+        values: "0+1000x70"
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: AssistantErrorBudgetFastBurn
+        exp_alerts: []
+  - name: a store outage pages within minutes
+    interval: 1m
+    input_series:
+      - series: 'frontdoor_requests_total{job="prod-llm",outcome="store_error"}'
+        values: "0 0 5 10 15 20 25 30"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: AssistantStoreDown
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "Valkey is unreachable: the front door is refusing every question (fail closed)"
+              runbook: "chapter-18-prodllm/docs/runbook.md#assistantstoredown"
+  - name: a burst of injection attempts warns
+    interval: 1m
+    input_series:
+      - series: 'frontdoor_requests_total{job="prod-llm",outcome="blocked"}'
+        values: "0+3x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: AssistantInjectionAttempts
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "More than 20 blocked attempts to override the rules in 15 minutes: possible attack"
+              runbook: "chapter-18-prodllm/docs/runbook.md#assistantinjectionattempts"

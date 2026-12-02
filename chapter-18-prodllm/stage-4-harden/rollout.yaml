@@ -1,0 +1,38 @@
+# The front door's pods, released one step at a time (Chapter 14's pattern).
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: prod-llm
+  labels:
+    app.kubernetes.io/part-of: zero2ai
+spec:
+  replicas: 3                 # 1 canary of 3 = about a third of customers at the first step
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  progressDeadlineAbort: true
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prod-llm
+      app.kubernetes.io/instance: prod-llm
+  workloadRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: prod-llm
+    scaleDown: never
+  strategy:
+    canary:
+      canaryMetadata:
+        labels: {role: canary}
+      stableMetadata:
+        labels: {role: stable}
+      maxSurge: 1
+      maxUnavailable: 0
+      analysis:
+        templates:
+          - templateName: assistant-canary-health
+        startingStep: 0
+      steps:
+        - setWeight: 34
+        - pause: {duration: 3m}
+        - setWeight: 67
+        - pause: {duration: 3m}

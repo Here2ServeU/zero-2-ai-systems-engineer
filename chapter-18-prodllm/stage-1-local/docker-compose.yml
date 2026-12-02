@@ -1,0 +1,73 @@
+# Stage 1: the whole assistant on your laptop. Only the front door has a port.
+#
+#   prod-llm :8018   the front door: API keys, rate limits, budgets, guardrails, cache
+#   rag-api          Chapter 17's library (finds the right policy)
+#   llm-api          Chapter 16's translator's desk (holds the robot's key; free practice provider by default)
+#   valkey           the shared memory for budgets, rate limits and the cache (open-source Redis)
+#
+# make local   writes .env (the front door's key HASHES) and keys.txt (your real test keys), then starts everything
+name: zero2ai-ch18
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+x-ready: &ready
+  interval: 3s
+  retries: 30
+
+services:
+  valkey:
+    image: valkey/valkey:8-alpine   # major version pinned; Dependabot can pin the patch
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      <<: *ready
+    restart: unless-stopped
+
+  llm-api:
+    <<: *hardened
+    build: ../../chapter-16-llm/app
+    image: zero2ai-llm-api:ch18-local
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+      LLM_MODEL: ${LLM_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      <<: *ready
+
+  rag-api:
+    <<: *hardened
+    build: ../../chapter-17-rag/app
+    image: zero2ai-rag-api:ch18-local
+    environment:
+      GATEWAY_URL: http://llm-api:8000
+    depends_on:
+      llm-api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      <<: *ready
+
+  prod-llm:
+    <<: *hardened
+    build: ../app
+    image: zero2ai-prod-llm:ch18-local
+    ports: ["127.0.0.1:8018:8000"]
+    environment:
+      RAG_URL: http://rag-api:8000
+      STORE: redis
+      REDIS_URL: redis://valkey:6379/0
+      RATE_PER_MINUTE: "20"
+      API_KEYS_JSON: "${API_KEYS_JSON:?run make local first (it creates stage-1-local/.env)}"
+    depends_on:
+      rag-api: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      <<: *ready

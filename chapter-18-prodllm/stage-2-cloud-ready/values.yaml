@@ -1,0 +1,35 @@
+# Stage 2: the front door as release "prod-llm" of the shared chart. It's the
+# only part of the assistant with a public entrance (Stage 3). It knows where
+# the library is, and the HASHES of the callers' API keys (from a secret).
+replicaCount: 1               # one copy while budgets live in memory; Stage 4 shares them in Valkey
+containerPort: 8000
+
+env:
+  RAG_URL: http://rag-api
+  STORE: memory
+  RATE_PER_MINUTE: "20"
+  CACHE_TTL_SECONDS: "3600"
+  MAX_QUESTION_CHARS: "1000"
+
+probes:
+  path: /health
+  readinessPath: /ready
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+resources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {memory: 256Mi}
+
+serviceMonitor:
+  enabled: true
+  interval: 15s
+
+tests:
+  enabled: true
