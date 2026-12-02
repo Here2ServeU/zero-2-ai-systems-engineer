@@ -1,0 +1,9 @@
+# Reviewed false positives (gitleaks fingerprints: commit:file:rule:line).
+# Each entry must say why it is safe. Never add a real secret here: rotate it instead.
+#
+# Example ECR image tags (sha-1a2b3c4d5e6f) and the placeholder account 123456789012 in the
+# Chapter 09 README. They are documentation, not credentials.
+b0be8a3d93dec8e03a54edac47178fa059101bae:chapter-09-cicd/README.md:generic-api-key:22
+b0be8a3d93dec8e03a54edac47178fa059101bae:chapter-09-cicd/README.md:generic-api-key:26
+b0be8a3d93dec8e03a54edac47178fa059101bae:chapter-09-cicd/README.md:generic-api-key:322
+b0be8a3d93dec8e03a54edac47178fa059101bae:chapter-09-cicd/README.md:generic-api-key:408

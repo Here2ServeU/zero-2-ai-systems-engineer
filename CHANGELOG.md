@@ -26,6 +26,12 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
   Registry; Terraform plan on PRs and approval-gated apply for Chapter 08; Stage 4 adds cosign
   signing, SBOM and provenance attestations, CodeQL, Dependabot, branch protection.
 
+### Fixed
+- Chapter 09 image moved to `python:3.13-slim`: the first CI run's grype scan failed the build on
+  a high-severity CVE in the 3.12 base image (fixed in 3.13.11+). CI now tests on Python 3.13.
+- Added `.gitleaksignore` for four reviewed false positives (example image tags in the
+  Chapter 09 README).
+
 ### Added
 - `COURSE_MAP.md` (the Fraud-Check Bank), `PROGRESS.md`, `docs/CHAPTER_TEMPLATE.md`,
   `.pre-commit-config.yaml`, `.github/dependabot.yml`, glossary entries for Chapters 07–09.

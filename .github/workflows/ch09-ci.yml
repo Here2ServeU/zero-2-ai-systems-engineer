@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
         with:
-          python-version: "3.12"
+          python-version: "3.13"
           cache: pip
           cache-dependency-path: ${{ env.APP_DIR }}/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
@@ -76,7 +76,7 @@ jobs:
           tflint_version: v0.54.0
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
         with:
-          python-version: "3.12"
+          python-version: "3.13"
       - name: terraform fmt
         run: terraform fmt -recursive -check -diff chapter-07-terraform chapter-08-cloud chapter-09-cicd
       - name: terraform validate (every stack)

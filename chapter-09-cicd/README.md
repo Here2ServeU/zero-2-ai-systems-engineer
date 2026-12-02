@@ -239,7 +239,7 @@ and push again.
 | You see | Fix |
 |---|---|
 | No checks appear on the PR | Actions is off in your fork (step 2), or the workflow files aren't on the PR's base branch yet. |
-| `grype` fails with a CVE in the base image | A newer `python:3.12-slim` usually fixes it. Rebuild; Dependabot (Stage 4) proposes it automatically. |
+| `grype` fails with a CVE in the base image | A newer base image usually fixes it. This chapter moved from `python:3.12-slim` to `python:3.13-slim` for exactly this reason (a high CVE fixed only in 3.13.11+). Dependabot (Stage 4) proposes base-image updates automatically. |
 
 ### REMEMBER IT
 
