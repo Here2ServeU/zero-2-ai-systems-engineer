@@ -1,0 +1,157 @@
+# Chapters 13-15 (four stages): each chapter's own `make check`, then the Stage 1
+# laptop story end to end in Docker (the same commands a learner types), then
+# building and scanning Chapter 13's two images.
+name: ch13-15 CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "chapter-10-kubernetes/helm/**"
+      - "chapter-11-monitoring/app/**"
+      - "chapter-13-retraining/**"
+      - "chapter-14-deployment/**"
+      - "chapter-15-dashboards/**"
+      - ".github/workflows/ch13-15-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch13-15-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: make check (${{ matrix.chapter }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter: [chapter-13-retraining, chapter-14-deployment, chapter-15-dashboards]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install promtool and kubeconform (pinned versions, checksums verified)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          curl -fsSL -o prom.tgz https://github.com/prometheus/prometheus/releases/download/v3.1.0/prometheus-3.1.0.linux-amd64.tar.gz
+          echo "9a9d1e115d1745826b13aec3f1409780b9fcf1d4206746cb4faee46ca5add70c  prom.tgz" | sha256sum -c -
+          tar xzf prom.tgz --strip-components=1 -C "$HOME/bin" prometheus-3.1.0.linux-amd64/promtool
+          curl -fsSL -o kc.tgz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          echo "95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73  kc.tgz" | sha256sum -c -
+          tar xzf kc.tgz -C "$HOME/bin" kubeconform
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: matrix.chapter == 'chapter-13-retraining'
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.chapter == 'chapter-13-retraining'
+        with:
+          python-version: "3.12"
+      - name: checkov (Chapter 13's Terraform)
+        if: matrix.chapter == 'chapter-13-retraining'
+        run: pip install checkov==3.2.334
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: ${{ matrix.chapter }}/app/requirements-dev.txt
+      - run: make -C ${{ matrix.chapter }} check
+
+  stage-1:
+    name: Stage 1 end to end (${{ matrix.chapter }})
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter: [chapter-13-retraining, chapter-14-deployment, chapter-15-dashboards]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "Ch 13: first run, calm week, storm, impossible bar"
+        if: matrix.chapter == 'chapter-13-retraining'
+        working-directory: chapter-13-retraining
+        run: |
+          set -euo pipefail
+          make local
+          make first  | tee first.txt;  grep -q '"trigger": "bootstrap"' first.txt
+          make calm   | tee calm.txt;   grep -q '"decision": "no_drift"' calm.txt
+          make storm  | tee storm.txt;  grep -q '"decision": "promoted"' storm.txt; grep -q '"previous": "1"' storm.txt
+          make strict | tee strict.txt; grep -q '"decision": "rejected"' strict.txt
+          make status | tee status.txt; grep -q 'champion   v2' status.txt
+      - name: "Ch 14: a good release is promoted, a bad one rolled back at 10%"
+        if: matrix.chapter == 'chapter-14-deployment'
+        working-directory: chapter-14-deployment
+        env:
+          STEP_SECONDS: "30"
+        run: |
+          set -euo pipefail
+          make local
+          sleep 30
+          make good | tee good.txt; grep -q '"decision": "promoted"' good.txt
+          make bad  | tee bad.txt;  grep -q '"failed_at": 10' bad.txt
+          make split
+      - name: "Ch 15: Grafana loaded both dashboards from files, read-only, with data"
+        if: matrix.chapter == 'chapter-15-dashboards'
+        working-directory: chapter-15-dashboards
+        run: |
+          set -euo pipefail
+          make local
+          for _ in $(seq 1 30); do curl -fsS localhost:3015/api/health >/dev/null 2>&1 && break; sleep 3; done
+          curl -fsS 'localhost:3015/api/search?tag=chapter-15' | tee search.json
+          grep -q zero2ai-control-room search.json && grep -q zero2ai-platform-cost search.json
+          curl -fsS localhost:3015/api/dashboards/uid/zero2ai-control-room | grep -q '"editable":false'
+          sleep 30
+          curl -fsS 'localhost:9015/api/v1/query' --data-urlencode 'query=sum(rate(http_requests_total{job="metrics-api",route="/predict"}[1m]))' \
+            | tee q.json | grep -q '"value"'
+      - if: failure()
+        working-directory: ${{ matrix.chapter }}
+        run: |
+          for f in stage-1-local/docker-compose.yml; do docker compose -f "$f" ps -a; docker compose -f "$f" logs --tail=60; done
+
+  images:
+    name: Build, scan (${{ matrix.name }})
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: retrain
+            context: chapter-13-retraining/app
+          - name: mlflow
+            context: chapter-13-retraining/mlflow-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          load: true
+          tags: zero2ai-${{ matrix.name }}:ci
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      - name: Scan (grype, fail on fixable high or critical)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: zero2ai-${{ matrix.name }}:ci
+          severity-cutoff: high
+          only-fixed: true
+          fail-build: true
+          output-format: table
+      - name: Runs as user 10001
+        run: test "$(docker inspect --format '{{.Config.User}}' zero2ai-${{ matrix.name }}:ci)" = "10001"

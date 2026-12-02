@@ -1,590 +1,340 @@
-# Chapter 15 — Dashboards you can watch (Grafana)
+# Chapter 15 — The Control Room: the whole bank on one screen
 
-> Matches Chapter 15 in the book.
+> Matches **Chapter 15** in the book. Block **9 of 12** on the [course map](../COURSE_MAP.md).
+> Milestone tag: `v0.15.0`. Watches everything from [Chapter 11](../chapter-11-monitoring) to
+> [Chapter 14](../chapter-14-deployment) on the [Chapter 10](../chapter-10-kubernetes) platform.
 
-**Labels:** Phase 1 runs free on your laptop · Phase 2 and 3 need an AWS account that costs money · Easier with a helper the first time
+| Stage | Label |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Runs free on your laptop** |
+| 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
+| 4. Harden it | **Needs an account that may cost money** |
 
 ---
 
-## The platform you are building
+## The finished thing
 
-In this chapter you start building an **SRE dashboards and alerting platform**. That is the
-screen of live charts (and, later, the alarms) that a company's engineers look at to know if
-their apps are healthy. The charts are saved as files ("dashboards as code"), so nobody has to
-rebuild them by hand, and they show the **golden signals**: how busy the app is, how fast it
-answers, how often it fails, and how full it is. Companies pay for this because every minute
-an app is broken and nobody notices costs them money and customers. The people who build it
-are called **Site Reliability Engineers (SREs)**, **Observability Engineers** and **Platform
-Engineers**, and they are in high demand.
+Two screens. The **Control Room** answers, top to bottom: is the bank open, are customers
+happy, what is the model deciding, is a release in progress, are the robots working, what's
+firing. **Platform & Cost** answers: how full is the cluster, what does it cost per hour, and
+what does **one thousand fraud checks** cost.
 
-## How this builds on Chapter 14
-
-In Chapter 14 you released new versions safely (canary, blue/green). But how do you *know* a
-new version is healthy? You watch the numbers. This chapter gives you the screen to watch them.
-
-What carries over:
-
-- **The metrics habit from Chapter 11.** You already taught an app to count things with
-  `prometheus-client` (a `Counter` and a `Histogram`). This chapter's app does the same and adds a
-  `Gauge`.
-- **Docker from Chapter 06.** The app is packed in a container, and `docker compose` starts it
-  next to Prometheus and Grafana.
-- **The shared cloud platform from Chapter 10.** In Phase 2 and 3 you do not install Prometheus
-  or Grafana yourself. They already run on the cluster for everyone. You reuse the same Helm
-  chart, the same ServiceMonitor idea from Chapter 11, and the same alert rules (PrometheusRule).
-
-What is new: **Grafana** (the chart drawer), **dashboards as code**, and alerts that watch the
-golden signals.
+Neither was clicked together. Both are about 300 lines of Python, tested like any code, and
+Grafana refuses to save changes made on screen.
 
 ```text
-Your platform so far
-
-  Ch 10  EKS cluster + shared Helm chart + load balancer (ALB)
-  Ch 11  apps count things -> Prometheus collects the numbers
-  Ch 12  a watcher reacts to those numbers
-  Ch 13  retraining when the model drifts
-  Ch 14  safe releases (canary, blue/green)
-  Ch 15  Grafana dashboards as code + golden-signal alerts   <-- you are here
+$ make check
+12 passed ... TOTAL 99%
+Wrote 35 queries to stage-4-harden/tests/dashboard-queries.plain.yaml
+  SUCCESS: 35 rules found              <- every panel's PromQL parses
+  SUCCESS                              <- the control room's own alerts pass their tests
+[OK] kustomize renders stage-2-cloud-ready
+[OK] kustomize renders stage-4-harden
+Stage 2 checks: GREEN
 ```
 
-## Your three phases
+`[PLACEHOLDER: screenshot of the Control Room in Grafana with live traffic, taken from your own make local]`
 
-| Phase | Where it runs | What you do | Cost |
+```text
+THE FRAUD-CHECK BANK                     blocks built: 9 of 12
+  [07] [08] [09] [10] [11] [12] [13] [14] built
+  [15 Control room]  <-- you are here (lit)
+  [16 Translator's desk] ................ next
+```
+
+## The big idea (in plain words)
+
+Chapter 11 gave the fraud API a health monitor. Since then the bank grew: a night guard
+(Ch 12), a weather station that retrains the model (Ch 13), a test kitchen that releases new
+versions carefully (Ch 14). Each has its own numbers in its own place. At 3 a.m. nobody has time
+to visit six places.
+
+A **control room** puts the answers to on-call questions on one screen, in the order you ask
+them. Three rules make it trustworthy:
+
+1. **Every panel answers a question.** If it can't say which one, it goes.
+2. **Dashboards are code.** Reviewed, versioned, tested, rebuilt the same way every time.
+3. **Show money next to health.** The cheapest moment to fix waste is when you can see it.
+
+```text
+ app/control_room/dashboards.py ──make dashboards──▶ stage-2-cloud-ready/dashboards/*.json
+          │ tests: metric catalog, layout, SLO numbers      │
+          │ promtool: every query parses                    ├── laptop: Grafana file provisioning (read-only)
+          ▼                                                 └── cluster: ConfigMaps labelled grafana_dashboard=1
+    pull request review                                          → the platform Grafana's sidecar loads them
+```
+
+## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+
+- **Dashboards as code**: dashboards written as files in Git and loaded by Grafana, not clicked.
+- **Provisioning**: Grafana loading data sources and dashboards from files at start-up.
+- **Golden signals**: traffic, errors, latency, saturation (from Chapter 11).
+- **Template variable**: a picker at the top of a dashboard (data source, which app) that every panel uses.
+- **Unit cost**: what one unit of business work costs (here: 1,000 fraud checks).
+- **Booked vs used**: CPU an app *requests* (and you pay for) vs CPU it actually *uses*.
+- **OpenCost**: open-source tool that prices each pod from the real node prices.
+
+---
+
+## Stage 1 — Build it locally
+
+**Goal:** the Control Room on your laptop, loaded from files, refusing on-screen edits, and
+turning red when the API breaks. Free.
+
+### SEE IT
+
+Open http://localhost:3015 after `make local`. It opens on **Zero2AI Control Room**. The first
+row is six numbers: copies up, fraud checks per second, errors, p95 answer time, share flagged as
+fraud, alerts firing. `make break` turns **Errors (5 min)** orange, then red, within a few minutes.
+
+### UNDERSTAND IT
+
+| File | Job |
+|---|---|
+| `app/control_room/grafana.py` | a tiny builder: panels, rows, variables → Grafana's JSON |
+| `app/control_room/dashboards.py` | the two dashboards, written as on-call questions |
+| `app/control_room/catalog.py` | every metric the course produces, and who produces it |
+| `app/control_room/build.py` | writes the JSON (and a file that lets promtool check every query) |
+| `stage-1-local/grafana/provisioning/` | Grafana loads the JSON from disk, `allowUiUpdates: false` |
+
+Why Python and not clicking? [ADR 0001](docs/adr/0001-dashboards-as-code-in-python.md).
+
+### BUILD IT
+
+**Do it by hand first.** These are the commands `make dashboards` and `make local` run:
+
+```bash
+cd chapter-15-dashboards
+# 1. Python → JSON. Open the result: this is what Grafana would have saved if you'd clicked.
+(cd app && python3 -m control_room.build ../stage-2-cloud-ready/dashboards)
+# 2. A random Grafana admin password in .env (git ignores it).
+printf 'GRAFANA_ADMIN_PASSWORD=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')" > stage-1-local/.env
+# 3. Fraud API + Prometheus (with Chapter 11's SLO rules) + Grafana + customers.
+docker compose -f stage-1-local/docker-compose.yml up -d --build
+# 4. Did Grafana load both dashboards from the files?
+curl -s 'localhost:3015/api/search?tag=zero2ai' | python3 -m json.tool
+```
+
+Next time, `make dashboards`, `make local`, `make break` and `make fix` do all of this for you.
+
+**You do:**
+1. Change any panel's title in Grafana and press **Save**. What happens, and why is that good?
+2. Add a panel in code: in `dashboards.py`, add to the `model` row
+   `stat("Fraud decisions (1 h)", q('sum(increase(fraud_predictions_total{job=~"$job",label="FRAUD"}[1h]))'))`.
+   Run `make dashboards`, then `docker compose -f stage-1-local/docker-compose.yml restart grafana`.
+3. Now break it on purpose: misspell the metric (`fraud_prediction_total`) and run `make check`.
+   Which test catches it before anyone sees "No data"?
+
+### CHECK IT
+
+**Green result:** the Control Room shows live numbers in the first three rows, Grafana won't
+save on-screen edits, and `make break` turns the error panel red.
+
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `GRAFANA_ADMIN_PASSWORD ... run 'make local' first` | Run `make local`: it writes `stage-1-local/.env`. |
+| Panels say "No data" for a minute | Prometheus needs a few scrapes; rates need 5 minutes for the 5-minute panels. |
+| **Releases** and **Robots** rows are empty | Expected on a laptop: they read Argo Rollouts and Kubernetes (Stage 3). |
+| Port 3015/9015/8015 in use | Change the left-hand port in `stage-1-local/docker-compose.yml`. |
+
+### REMEMBER IT
+
+*A colleague "fixed" a panel in Grafana's UI last week. Today it's back to the old version. Why,
+and what should they have done?*
+
+---
+
+## Stage 2 — Make it cloud-ready
+
+**Goal:** the dashboards packed for Kubernetes (labelled ConfigMaps), and checks that catch a
+broken dashboard before it reaches anyone.
+
+### UNDERSTAND IT
+
+Four kinds of check run on every change (`make check`, and in CI):
+
+| Check | Catches |
+|---|---|
+| `test_committed_json_is_up_to_date` | edited the Python, forgot `make dashboards` |
+| `test_every_metric_is_one_the_course_produces` | typos and metrics nobody emits ("No data" forever) |
+| `promtool check rules` on every query | PromQL syntax errors (`promtool` has no "check this query", so each query becomes a recording rule) |
+| layout + SLO tests | panels overlapping or off-screen; thresholds that drifted from Chapter 11's SLO |
+
+`stage-2-cloud-ready/kustomization.yaml` turns each JSON file into a ConfigMap labelled
+`grafana_dashboard: "1"`. The platform's Grafana (Chapter 10, `kube-prometheus-stack`) runs a
+sidecar that loads every ConfigMap with that label, in any namespace.
+
+### BUILD IT
+
+**Do it by hand first.** The main commands `make check` runs:
+
+```bash
+cd chapter-15-dashboards
+python3 -m venv .venv && .venv/bin/pip install -r app/requirements-dev.txt
+(cd app && ../.venv/bin/ruff check . && ../.venv/bin/pytest)
+(cd app && ../.venv/bin/python -m control_room.build --promql-check /tmp/queries.yaml) && promtool check rules /tmp/queries.yaml
+kubectl kustomize stage-2-cloud-ready | head -20     # the ConfigMaps that will be applied
+```
+
+Next time, `make check` does all of this (plus the alert-rule tests for Stage 4) for you.
+
+### CHECK IT
+
+**Green result:** `Stage 2 checks: GREEN`.
+
+### REMEMBER IT
+
+*Why turn each dashboard query into a "recording rule" just to check it?*
+
+---
+
+## Stage 3 — Ship it
+
+**Goal:** the same two dashboards in the platform's Grafana, read-only, watching the real cluster.
+
+### BUILD IT (AWS, the main path)
+
+The Chapter 10 platform must be up. If no fraud API is running, `make ship` deploys Chapter 11's.
+
+**Do it by hand first.** These are the commands `make ship` and `make test` run:
+
+```bash
+aws eks update-kubeconfig --name zero2ai-eks-dev --region us-east-1
+# 1. The dashboards, as labelled ConfigMaps in namespace zero2ai.
+kubectl apply -k stage-2-cloud-ready
+kubectl -n zero2ai get configmap -l grafana_dashboard=1
+# 2. Did Grafana's sidecar load them? Ask Grafana's API through a tunnel.
+kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3015:80 &
+PASS=$(kubectl -n monitoring get secret kube-prometheus-stack-grafana -o jsonpath='{.data.admin-password}' | base64 -d)
+curl -s -u "admin:$PASS" 'localhost:3015/api/search?tag=chapter-15' | python3 -m json.tool
+kill %1
+```
+
+Next time, `make ship` and `make test` do this for you. `make grafana` opens the tunnel for your
+browser (or use the platform ALB on port 3000).
+
+**You do:** with Chapter 14's `fraud-live` running a release (`make release` there), pick
+`fraud-live` in the **Fraud API** picker and watch the **Releases** row: stable vs canary traffic
+and errors, side by side.
+
+### BUILD IT (Azure or Google Cloud alternative)
+
+[stage-3-ship/azure/README.md](stage-3-ship/azure/README.md) ·
+[stage-3-ship/gcp/README.md](stage-3-ship/gcp/README.md).
+
+| Idea | AWS (main) | Azure | Google Cloud |
 |---|---|---|---|
-| **1 — Build it on your laptop** | Your computer (Python, then Docker) | Run the app, read its numbers, start Prometheus + Grafana with one command, draw a chart by clicking | Free |
-| **2 — Promote it to the cloud** | AWS EKS (the shared platform) | 2A: plain YAML. 2B: Helm, and the dashboard ships as code | Costs money while the platform runs |
-| **3 — Run it like a Fortune 500 company** | AWS EKS | Alerts on the golden signals, autoscaling, disruption budget, network rules, public address | Costs money while the platform runs |
+| Grafana | kube-prometheus-stack (sidecar) | Azure Managed Grafana (Entra ID sign-in) or the same stack | the same stack, or Cloud Monitoring dashboards |
+| Prometheus | in-cluster | Azure Monitor managed Prometheus | Google Managed Prometheus |
+| Bill data | Cost Explorer (tag `Project=zero2ai`) | Cost Management exports | Billing export to BigQuery |
 
-## New words
+### CHECK IT
 
-Look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md).
+**Green result:** `make test` lists `zero2ai-control-room` and `zero2ai-platform-cost` and prints
+`[OK] Read-only`.
 
-- **Metric** — a number you track over time, like "requests per minute" or "errors."
-- **Prometheus** — a tool that visits your app every few seconds and writes down its metrics.
-  Visiting to collect the numbers is called **scraping**.
-- **Grafana** — a tool that turns those metrics into live charts you watch in a web browser.
-- **Dashboard** — a screen of charts showing how your system is doing right now, like a car
-  dashboard.
-- **Counter / Gauge / Histogram** — three kinds of metric: a tally that only goes up, a number
-  that goes up and down, and a record of how long things take.
-- **Data source** — where Grafana gets its numbers from (here: Prometheus).
-- **Container** — a running, packed-up copy of a program (the "lunchbox," opened and in use).
-- **Golden signals** — the four numbers SREs watch first: **traffic** (how busy), **latency**
-  (how slow), **errors** (how often it fails) and **saturation** (how full).
+### Stuck?
+
+| You see | Fix |
+|---|---|
+| `Grafana hasn't loaded the dashboards` | `kubectl -n monitoring logs deploy/kube-prometheus-stack-grafana -c grafana-sc-dashboard --tail=20` |
+| Data source picker is empty | Grafana's data source isn't called "prometheus"-type? Pick it once; the choice stays in the URL. |
+
+### REMEMBER IT
+
+*What does the sidecar look for, and why does that let every chapter ship its own dashboards?*
 
 ---
 
-## Phase 1 — Build it on your laptop
+## Stage 4 — Harden it
 
-### The big idea (in plain words)
+**Goal:** alerts for what only the control room sees, real prices next to the estimate, and a
+control room that tells you when it goes blind.
 
-A car has a **dashboard**: the speed needle, the fuel gauge, the temperature light. You don't
-open the hood to know how the car is doing. You glance at the dashboard. We want the same for
-our program: a screen of live charts that shows how busy it is and whether anything looks wrong.
+### UNDERSTAND IT
 
-Two free tools work together:
+| Quality | What changes | Where |
+|---|---|---|
+| **Reliable** | `ReleaseAborted` (a Rollout went Degraded), `ClusterCpuNearlyFull` (>85% booked for 15 min) | `stage-4-harden/control-room-rules.yaml` |
+| **Observable** | `ControlRoomBlind`: no fraud API is scraped, so the screens would lie by showing nothing | same, unit-tested in `stage-4-harden/tests/` |
+| **Cost-efficient** | OpenCost prices every node from its real instance type; the dashboard puts it next to the estimate; unit cost per 1,000 checks | `opencost-values.yaml`, [ADR 0002](docs/adr/0002-cost-estimate-then-opencost.md) |
+| **Secure** | Dashboards read-only and versioned in Git; OpenCost's UI only through a tunnel; the platform's Grafana stays behind your IPs + password | `cloud.sh`, Chapter 10's ALB |
+| **Highly available** | Dashboards are ConfigMaps: a new Grafana pod reloads them in seconds (no database to restore) | the sidecar |
 
-1. **Prometheus** — the *number collector*. Every 15 seconds it visits your app and writes down
-   its numbers (how many guesses it made, how long they took, how busy it is).
-2. **Grafana** — the *chart drawer*. It takes the numbers Prometheus collected and draws them as
-   live charts in your browser.
+### BUILD IT
 
-So: your app produces numbers -> **Prometheus** collects them -> **Grafana** draws them.
-
-You will build it in small steps: first run the app with plain Python, then pack it in a
-container, then start all three programs together.
-
-### What you will build
-
-- `monitored_api.py` — a small fraud-checking app that guesses *fraud* or *legit* and quietly
-  keeps score.
-- `requirements.txt` — the shopping list of Python helpers.
-- `Dockerfile` — the recipe for packing the app into a container.
-- `prometheus.yml` — a short note telling Prometheus where to find the app's numbers.
-- `docker-compose.yml` — one file that starts all three programs (app, Prometheus, Grafana).
-
-All five files are already in this folder. You can read along, or type them yourself.
-
-### Step 1 — Check your tools
-
-You need **Python 3.10 or newer** (Chapter 01) and **Docker Desktop** (Chapter 06). Open Docker
-Desktop and wait until it says it is running. Then, in a terminal:
+**Do it by hand first.** `make harden` runs:
 
 ```bash
-python3 --version
-docker --version
-docker compose version
+# 1. Dashboards + the control room's own alerts (one kustomization).
+kubectl apply -k stage-4-harden
+# 2. OpenCost, pinned, reading the platform's Prometheus.
+helm upgrade --install opencost opencost --repo https://opencost.github.io/opencost-helm-chart \
+  --version 2.5.35 -n opencost --create-namespace -f stage-4-harden/opencost-values.yaml \
+  --set opencost.exporter.defaultClusterId=zero2ai-eks-dev --wait
 ```
 
-**What you should see:** three version lines, something like `Python 3.11.9`,
-`Docker version 27.x.x, build ...` and `Docker Compose version v2.x.x`. Your numbers can be
-newer. If you see `command not found`, install the missing tool first (Chapter 01 or 06).
+Next time, `make harden` does this for you. Wait about 10 minutes, then open **Platform & Cost**.
 
-> **Windows:** use `python` instead of `python3` everywhere in this chapter.
+**You do:**
+1. Compare **Cluster nodes, per hour** (estimate) with **Nodes per hour, list price** (OpenCost).
+   How far off was the practice price for your region?
+2. Read **Booked but idle CPU**. Which app books the most CPU it doesn't use? Lower its
+   `resources.requests` in its chapter's values, redeploy, and watch **Cost per 1,000 fraud checks**.
+3. Trigger `ReleaseAborted` on purpose: in Chapter 14, `make release VERSION=v9 BROKEN=bad` (Stage 4
+   there). Find the alert in Prometheus → Alerts, then follow its runbook link.
 
-### Step 2 — Look at the files
+### CHECK IT
 
-Open this chapter's folder (`chapter-15-dashboards`) in VS Code.
+**Green result:** the three control-room alerts appear in Prometheus → Alerts (inactive), and the
+**Real prices (OpenCost)** row shows numbers.
 
-**`monitored_api.py`** — the app that counts what it does:
-
-```python
-# monitored_api.py
-from flask import Flask, request, jsonify
-from prometheus_client import (
-    Counter, Histogram, Gauge,
-    start_http_server
-)
-import time, random
-
-app = Flask(__name__)
-
-FRAUD_PREDICTIONS = Counter(
-    'fraud_predictions_total',
-    'Total fraud predictions',
-    ['result']
-)
-MODEL_LATENCY = Histogram(
-    'model_inference_seconds',
-    'Model inference time',
-    buckets=[.001,.005,.01,.05,.1,.25,.5,1,2]
-)
-ACTIVE_REQUESTS = Gauge(
-    'active_requests',
-    'Number of requests being processed'
-)
-
-start_http_server(8000)
-
-@app.route('/predict', methods=['POST'])
-def predict():
-    ACTIVE_REQUESTS.inc()
-    start = time.time()
-    data = request.get_json() or {}
-    amount = data.get('amount', 0)
-    hour = data.get('hour', 12)
-    time.sleep(random.uniform(0.001, 0.01))
-    is_fraud = (amount > 800 and hour < 6)
-    label = 'fraud' if is_fraud else 'legit'
-    MODEL_LATENCY.observe(time.time() - start)
-    FRAUD_PREDICTIONS.labels(result=label).inc()
-    ACTIVE_REQUESTS.dec()
-    return jsonify({'prediction':int(is_fraud),
-        'label':label})
-
-@app.route('/health')
-def health():
-    return jsonify({'status':'healthy'})
-
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000)
-```
-
-**What the key parts say, in plain words:**
-
-- The app makes three kinds of counters to remember what's happening:
-  - `FRAUD_PREDICTIONS` is a **Counter** — a tally that only goes up, like a clicker by a door
-    counting people walking in. It counts how often we guessed `fraud` vs `legit`.
-  - `MODEL_LATENCY` is a **Histogram** — it remembers how long each guess took, sorting times
-    into little buckets (super fast, fast, slow...).
-  - `ACTIVE_REQUESTS` is a **Gauge** — a number that can go up *or* down, like a thermometer.
-    It shows how many people the app is helping right this second.
-- `start_http_server(8000)` opens a second door, **port 8000**, where Prometheus comes to read
-  these numbers. The app itself answers visitors on **port 5000**.
-- Inside `/predict`: it adds 1 to the gauge, starts a timer, looks at the `amount` and the
-  `hour`, and pretends to think for a tiny moment.
-- The rule: if the amount is over 800 dollars **and** it's before 6 in the morning, it's
-  `'fraud'`; otherwise `'legit'`. (Big money in the middle of the night looks fishy.) Then it
-  records the time, bumps the tally, and lowers the gauge by 1.
-- `/health` is a quick "are you okay?" door that just answers `healthy`.
-
-**`requirements.txt`** — the shopping list:
-
-```
-flask
-prometheus-client
-numpy
-```
-
-- `flask` lets the app listen for visitors and answer them.
-- `prometheus-client` makes the counters and shares the numbers.
-- `numpy` is a helper for working with numbers.
-
-### Step 3 — Run the app on your laptop (Terminal 1)
-
-You need **two terminal windows** for this step. Terminal 1 runs the app and stays busy.
-Terminal 2 sends it questions.
-
-In **Terminal 1**, from the `chapter-15-dashboards` folder, make a clean toolbox (a *virtual
-environment*), step into it, and install the helpers:
+### Clean up
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+make down
+cd ../chapter-11-monitoring && make down        # if make ship started it
+cd ../chapter-10-kubernetes && make platform-down
 ```
 
-**What you should see:** packages downloading, ending with a line like
-`Successfully installed flask-... numpy-... prometheus-client-...`. Your prompt now starts
-with `(venv)`.
+### Stuck?
 
-Now start the app:
+| You see | Fix |
+|---|---|
+| OpenCost row empty after 15 minutes | `kubectl -n opencost logs deploy/opencost --tail=50` (can it reach Prometheus?) |
+| `ReleaseAborted` never fires | It needs Argo Rollouts' metrics: is Chapter 14's controller installed with its ServiceMonitor? |
 
-```bash
-python monitored_api.py
-```
+### REMEMBER IT
 
-**What you should see:**
-
-```
- * Serving Flask app 'monitored_api'
- * Debug mode: off
-WARNING: This is a development server. Do not use it in a production deployment. ...
- * Running on all addresses (0.0.0.0)
- * Running on http://127.0.0.1:5000
-Press CTRL+C to quit
-```
-
-The warning is normal for a practice app. Leave this terminal alone; it is listening.
-
-### Step 4 — Knock on the doors (Terminal 2)
-
-Open a **second** terminal (in VS Code: **Terminal -> New Terminal**). You don't need the
-virtual environment here. Run each line:
-
-```bash
-curl http://localhost:5000/health
-curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d '{"amount": 999, "hour": 3}'
-curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d '{"amount": 20, "hour": 14}'
-```
-
-**What you should see:**
-
-```
-{"status":"healthy"}
-{"label":"fraud","prediction":1}
-{"label":"legit","prediction":0}
-```
-
-Big money at 3am is `fraud`; a small payment in the afternoon is `legit`.
-
-Now peek at the numbers the app keeps for Prometheus, on door 8000:
-
-```bash
-curl -s http://localhost:8000/metrics | grep -E "^(fraud_predictions_total|active_requests)"
-```
-
-**What you should see:**
-
-```
-fraud_predictions_total{result="fraud"} 1.0
-fraud_predictions_total{result="legit"} 1.0
-active_requests 0.0
-```
-
-This plain-text page is exactly what Prometheus reads. Send a few more `/predict` requests and
-run the `metrics` command again: the counts go up.
-
-> **Windows PowerShell:** `grep` doesn't exist there. Run the command in **Git Bash** instead,
-> or just open http://localhost:8000/metrics in your browser and look for those lines.
-
-When you're done, go back to **Terminal 1** and press **Ctrl+C** to stop the app. Type
-`deactivate` to leave the virtual environment.
-
-### Step 5 — Pack it in a container
-
-Now pack the same app into a lunchbox (a container image) so it runs the same everywhere: on
-your laptop now, on the cloud in Phase 2.
-
-**`Dockerfile`** — the recipe:
-
-```dockerfile
-# Dockerfile (follows the Chapter 6 containerization pattern so the
-# docker-compose stack in this chapter has an image to build).
-FROM python:3.11-slim
-
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
-
-WORKDIR /app
-
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-COPY monitored_api.py .
-
-RUN useradd -m appuser
-USER appuser
-
-EXPOSE 5000 8000
-CMD ["python", "monitored_api.py"]
-```
-
-- `FROM python:3.11-slim` starts with a small box that already has Python in it.
-- It copies in the shopping list and installs each helper, then copies in the app file.
-- For safety it makes a plain user (`appuser`) instead of running as the all-powerful boss
-  (`root`). If someone broke in, they would have fewer powers.
-- `EXPOSE 5000 8000` names the doors, and `CMD` says "when you start, run the app."
-
-In **Terminal 1**, from the `chapter-15-dashboards` folder, build the image:
-
-```bash
-docker build -t zero2ai-monitored-api .
-```
-
-**What you should see:** build steps scrolling past, ending with a line like
-`naming to docker.io/library/zero2ai-monitored-api` (the exact wording depends on your Docker
-version). The first build takes a minute or two.
-
-Run it. `-p 5000:5000 -p 8000:8000` connects your laptop's doors to the container's doors:
-
-```bash
-docker run --rm --name ch15-api -p 5000:5000 -p 8000:8000 zero2ai-monitored-api
-```
-
-**What you should see:** the same `Running on http://127.0.0.1:5000` lines as Step 3. This time
-they come from inside the container.
-
-In **Terminal 2**, run the same checks as before:
-
-```bash
-curl http://localhost:5000/health
-curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d '{"amount": 999, "hour": 3}'
-curl -s http://localhost:8000/metrics | grep fraud_predictions_total
-```
-
-**What you should see:** `{"status":"healthy"}`, then `{"label":"fraud","prediction":1}`, then
-lines starting with `fraud_predictions_total`. Same app, now in a lunchbox.
-
-Stop it: press **Ctrl+C** in Terminal 1 (or run `docker stop ch15-api` in Terminal 2).
-
-### Step 6 — Start the app, Prometheus and Grafana together
-
-One container is easy. Three that talk to each other need a plan. `docker compose` reads one
-file and starts them all.
-
-**`prometheus.yml`** — the note telling Prometheus where the numbers live:
-
-```yaml
-# prometheus.yml
-global:
-  scrape_interval: 15s
-
-scrape_configs:
-  - job_name: 'zero2ai-fraud-api'
-    static_configs:
-      - targets: ['host.docker.internal:8000']
-```
-
-- `scrape_interval: 15s` — "go fetch fresh numbers every 15 seconds."
-- `targets: ['host.docker.internal:8000']` — the address. `host.docker.internal` is Docker
-  Desktop's name for "the computer running Docker." So it means "door 8000 on my laptop," which
-  is where the app's numbers come out.
-
-**`docker-compose.yml`** — start all three programs at once:
-
-```yaml
-# docker-compose.yml
-version: '3.8'
-services:
-  fraud-api:
-    build: .
-    ports: ['5000:5000', '8000:8000']
-
-  prometheus:
-    image: prom/prometheus:latest
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml
-    ports: ['9090:9090']
-
-  grafana:
-    image: grafana/grafana:latest
-    ports: ['3000:3000']
-    environment:
-      - GF_SECURITY_ADMIN_PASSWORD=zero2ai123
-```
-
-- This file lists three containers and starts them together.
-- `fraud-api` is our own app. `build: .` means "make this container from the `Dockerfile` in
-  this folder" (the same recipe as Step 5). It opens door 5000 (the app) and door 8000 (the
-  numbers).
-- `prometheus` is the number collector. It reads our `prometheus.yml` note and opens door 9090.
-- `grafana` is the chart drawer. It opens door 3000, and we set its login password to
-  `zero2ai123`. (A password in a file is fine for a practice app on your laptop. In Phase 2 the
-  real password is generated and kept secret.)
-
-In **Terminal 1**, from the `chapter-15-dashboards` folder:
-
-```bash
-docker compose up -d --build
-```
-
-`-d` runs everything in the background, so you get your terminal back. `--build` rebuilds the
-app's image so it always has your latest code. The first time, it also downloads Prometheus and
-Grafana, so give it a minute or two.
-
-**What you should see:** several lines ending like this (a tick mark may appear in front of
-each):
-
-```
-Container chapter-15-dashboards-fraud-api-1   Started
-Container chapter-15-dashboards-prometheus-1  Started
-Container chapter-15-dashboards-grafana-1     Started
-```
-
-You may also see a warning that "the attribute `version` is obsolete." That is harmless; newer
-Docker simply ignores that line.
-
-Check all three are running:
-
-```bash
-docker compose ps
-```
-
-**What you should see:** three rows (`fraud-api`, `prometheus`, `grafana`), each with a status
-like `Up 20 seconds`.
-
-### Step 7 — Check that Prometheus can see the app
-
-Open your web browser and go to **http://localhost:9090/targets**.
-
-**What you should see:** one target called `zero2ai-fraud-api` with the state **UP** (green).
-That means Prometheus is collecting the app's numbers every 15 seconds. If it says **DOWN**, see
-"If something breaks" below.
-
-### Step 8 — Open Grafana and connect it to Prometheus
-
-1. Go to **http://localhost:3000** (`localhost` means "this very computer," and `3000` is
-   Grafana's door).
-2. Log in with **Username:** `admin` and **Password:** `zero2ai123`. If Grafana offers to
-   change the password, you can click **Skip**.
-3. In the left menu, open **Connections -> Data sources**.
-4. Click **Add data source**, then choose **Prometheus**.
-5. In the **Prometheus server URL** box, type exactly:
-
-   ```
-   http://prometheus:9090
-   ```
-
-   Inside Docker Compose, the containers call each other by their names, so it is
-   `prometheus`, not `localhost`.
-6. Scroll down and click **Save & test**.
-
-**What you should see:** a green message: "Successfully queried the Prometheus API."
-
-### Step 9 — Make a chart and watch it move
-
-1. In the left menu, click **Dashboards -> New -> New dashboard**, then **Add visualization**.
-2. Pick the **Prometheus** data source you just made.
-3. In the query box (switch to **Code** mode if you see a button for it), type:
-
-   ```
-   rate(fraud_predictions_total[5m])
-   ```
-
-   Then click **Run queries**. Other queries to try later:
-
-   ```
-   histogram_quantile(0.99, rate(model_inference_seconds_bucket[5m]))
-   active_requests
-   ```
-
-4. Give the app something to count. In **Terminal 2**, run these a handful of times:
-
-   ```bash
-   curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d '{"amount": 999, "hour": 3}'
-   curl -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d '{"amount": 20, "hour": 14}'
-   ```
-
-**What you should see:** after 15-30 seconds, two lines appear on the chart, one for `fraud` and
-one for `legit`, and they rise as you send more requests. Click **Save dashboard** (top right)
-and give it a name. You're watching your program's life, live.
-
-### Step 10 — Turn everything off
-
-From the `chapter-15-dashboards` folder:
-
-```bash
-docker compose down
-```
-
-**What you should see:** lines like `Container chapter-15-dashboards-grafana-1  Removed` and
-`Network chapter-15-dashboards_default  Removed`. Nothing keeps running in the background.
-(Your clicked-together dashboard is gone too. That's one reason Phase 2 saves the dashboard as a
-file.)
-
-### Try it yourself
-
-- **Watch the legit count grow.** Send ten `{"amount": 20, "hour": 14}` payments and watch the
-  `legit` line climb faster than `fraud`.
-- **Find the edge of the rule.** Is `{"amount": 800, "hour": 3}` fraud? What about
-  `{"amount": 801, "hour": 6}`? Predict first, then test.
-- **Peek at Prometheus directly.** Open **http://localhost:9090**, type `active_requests` in the
-  search box, and press **Execute** to see the raw number.
-- **Add a second panel.** In your dashboard, add a visualization for
-  `sum(fraud_predictions_total)` (total guesses ever) and pick the **Stat** type, so it shows
-  one big number.
-
-### If something breaks
-
-- **`docker: command not found`, or `Cannot connect to the Docker daemon`** -> Docker Desktop
-  isn't running. Open it, wait until it says "running," then try again.
-- **`python3: command not found` (Windows)** -> Use `python` instead of `python3`.
-- **`ModuleNotFoundError: No module named 'flask'` (or `prometheus_client`)** -> You're not in
-  the virtual environment, or you skipped the install. Run `source venv/bin/activate` (Windows:
-  `venv\Scripts\activate`) and `pip install -r requirements.txt` again.
-- **`Address already in use`, `port is already allocated` or `ports are not available`** ->
-  Another program is using door 3000, 5000, 8000 or 9090. Common causes:
-  - The app from Step 3 or the container from Step 5 is still running. Press Ctrl+C in its
-    terminal, or run `docker stop ch15-api`.
-  - An old Compose run. Run `docker compose down`.
-  - **On a Mac, port 5000 is used by AirPlay Receiver.** Turn it off in **System Settings ->
-    General -> AirDrop & Handoff -> AirPlay Receiver**, then try again.
-- **`curl` to port 5000 answers `403 Forbidden` on a Mac** -> That is AirPlay Receiver
-  answering, not your app. Turn it off as above.
-- **`curl: (7) Failed to connect`** -> The app isn't running. Check Terminal 1 still shows
-  `Running on http://127.0.0.1:5000` (or `docker compose ps` shows `fraud-api` as `Up`).
-- **The target at http://localhost:9090/targets is DOWN** -> Prometheus can't reach door 8000.
-  Check `docker compose ps` shows `fraud-api` running. On **Linux** (not Docker Desktop),
-  `host.docker.internal` doesn't exist by default: change the target in `prometheus.yml` to
-  `'fraud-api:8000'` (the container's name) and run `docker compose up -d` again.
-- **The browser says "can't reach this page" at localhost:3000** -> Grafana is still starting.
-  Wait 30 seconds and reload. Still nothing? Run `docker compose logs grafana` and read the last
-  lines.
-- **Grafana "Save & test" fails** -> The URL must be exactly `http://prometheus:9090` (not
-  `localhost`).
-- **Grafana login fails** -> Username `admin`, password `zero2ai123`. If you changed the password
-  in an earlier run and forgot it, run `docker compose down` and `docker compose up -d` to start
-  fresh.
-- **The chart stays empty ("No data")** -> (1) Send some `curl` requests first. (2) Prometheus
-  only collects every 15 seconds and `rate(...[5m])` needs at least two collections, so wait 30
-  seconds. (3) Set the time range (top right) to **Last 15 minutes**.
-
-### What you learned in Phase 1
-
-- An app can count what it does with **Counters, Gauges and Histograms** and share those numbers
-  on a `/metrics` page.
-- **Prometheus** collects those numbers; **Grafana** draws them as live charts.
-- You packed the app in a **container** with a `Dockerfile`, and started three containers at once
-  with **docker compose** (and stopped them cleanly with `docker compose down`).
-- A dashboard you click together is easy to lose. Real teams save it as a file, which is what
-  you'll do next.
+*Why is "you pay for what you book, not what you use" the most useful sentence on the cost dashboard?*
 
 ---
 
-## Phase 2 and Phase 3
+## Try it yourself
 
-Ready to put this on a real cloud cluster?
+1. **A third screen.** Build a "Model health" dashboard from Chapter 13's numbers: last retrain
+   decision, champion version, drift per feature. What metrics would the retrain job need to
+   expose (hint: a Pushgateway, or the job writing to MLflow and an exporter reading it)?
+2. **Annotations.** Mark every release on the time-series panels (Grafana annotations from
+   `changes(fraud_model_info[1m]) > 0`). Does the error spike line up with a release?
+3. **Budget burn-down.** Add a panel for Chapter 11's 30-day error budget left, and a stat that
+   turns red when this week's spend would run out before month-end.
 
-- **Phase 2 — Promote it to the cloud:** [cloud/README.md](cloud/README.md). Same app on AWS EKS,
-  scraped by the cluster's Prometheus, with the dashboard shipped as code in the Helm release.
-- **Phase 3 — Run it like a Fortune 500 company:** [cloud/PRODUCTION.md](cloud/PRODUCTION.md).
-  Golden-signal alerts, autoscaling, a runbook, and a production checklist.
+## What you just learned
 
-Build the shared platform first: [../chapter-10-kubernetes/PLATFORM.md](../chapter-10-kubernetes/PLATFORM.md).
-It costs money while it runs, so destroy it when you finish for the day.
+- **Dashboards as code**: generated, reviewed, tested (metric catalog, PromQL syntax, layout), and
+  loaded read-only.
+- Designing screens around **on-call questions**, with SLO thresholds from one source.
+- **Grafana provisioning** on a laptop and the **sidecar pattern** on Kubernetes.
+- **Cost visibility**: booked vs used, unit cost, and checking an estimate against **OpenCost**.
+- Alerting on the **monitoring itself** (`ControlRoomBlind`).
+
+**Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
 ## Where to next
 
-[Chapter 16 — Talk to a smart writing robot (LLM)](../chapter-16-llm/README.md). You'll meet
-large language models, send your first prompt to one, and put it behind your own API.
+[Chapter 16 — The Translator's desk (LLM gateway)](../chapter-16-llm): the bank starts talking to a
+large language model safely, and the control room gets a new row to watch.

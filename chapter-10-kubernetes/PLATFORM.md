@@ -155,9 +155,9 @@ cd ../eks-addons
 | 10 Kubernetes | [Stage 3](README.md#stage-3--ship-it) · [Stage 4](README.md#stage-4--harden-it) | fraud-api (Chapter 09's app) | HPA, PDB, zone spread, NetworkPolicy, ALB, signed images only (Kyverno) |
 | 11 Monitoring | [Stage 3](../chapter-11-monitoring/README.md#stage-3--ship-it) · [Stage 4](../chapter-11-monitoring/README.md#stage-4--harden-it) | metrics-api | ServiceMonitor, SLO burn-rate alerts, dashboard as code, alert drill |
 | 12 AIOps | [Stage 3](../chapter-12-aiops/README.md#stage-3--ship-it) · [Stage 4](../chapter-12-aiops/README.md#stage-4--harden-it) | aiops | guard reads real Prometheus metrics and scales the app inside guardrails (RBAC, cooldown, kill switch) |
-| 13 Retraining | [Phase 2](../chapter-13-retraining/cloud/README.md) · [Phase 3](../chapter-13-retraining/cloud/PRODUCTION.md) | retrain, mlflow | MLflow server on EKS, artifacts in S3 via Pod Identity, weekly CronJob |
-| 14 Safe releases | [Phase 2](../chapter-14-deployment/cloud/README.md) · [Phase 3](../chapter-14-deployment/cloud/PRODUCTION.md) | fraud-api | blue/green with Helm, ALB weighted canary, `--atomic` auto-rollback |
-| 15 Dashboards | [Phase 2](../chapter-15-dashboards/cloud/README.md) · [Phase 3](../chapter-15-dashboards/cloud/PRODUCTION.md) | monitored-api | Grafana dashboard as code + alerts |
+| 13 Retraining | [Stage 3](../chapter-13-retraining/README.md#stage-3--ship-it) · [Stage 4](../chapter-13-retraining/README.md#stage-4--harden-it) | retrain, mlflow | MLflow (no public entrance) with model files in S3 via Pod Identity, weekly retrain; Stage 4: registry on RDS, human approval |
+| 14 Safe releases | [Stage 3](../chapter-14-deployment/README.md#stage-3--ship-it) · [Stage 4](../chapter-14-deployment/README.md#stage-4--harden-it) | metrics-api (Chapter 11's) | Argo Rollouts canary on :8014; Stage 4: Prometheus analysis, automatic abort |
+| 15 Dashboards | [Stage 3](../chapter-15-dashboards/README.md#stage-3--ship-it) · [Stage 4](../chapter-15-dashboards/README.md#stage-4--harden-it) | none (ConfigMaps) | Control room + cost dashboards as code; Stage 4: control-room alerts, OpenCost |
 | 16 LLM | [Phase 2](../chapter-16-llm/cloud/README.md) · [Phase 3](../chapter-16-llm/cloud/PRODUCTION.md) | llm-api | keys from AWS Secrets Manager (External Secrets) |
 | 17 RAG | [Phase 2](../chapter-17-rag/cloud/README.md) · [Phase 3](../chapter-17-rag/cloud/PRODUCTION.md) | rag-api | index built per pod by an init container, model baked into the image |
 | 18 Production LLM | [Phase 2](../chapter-18-prodllm/cloud/README.md) · [Phase 3](../chapter-18-prodllm/cloud/PRODUCTION.md) | prod-llm | everything above: ALB, HPA, PDB, secrets, metrics, cost/error alerts |
@@ -165,19 +165,19 @@ cd ../eks-addons
 Each Phase 3 app gets its own port on the platform ALB (Step 4): Chapter **NN** answers at
 `http://<platform-alb>:80NN` (10 → `:8010`, 14 → `:8014`, 18 → `:8018`).
 
-Chapters 10–12 (four stages):
+Chapters 10–15 (four stages):
 
 ```bash
-cd chapter-10-kubernetes          # or chapter-11-monitoring, chapter-12-aiops
+cd chapter-10-kubernetes          # or chapter-11 ... chapter-15 (each README lists its own targets)
 make build ship test              # Stage 3
 make harden                       # Stage 4 (see each README for its checks and drills)
 make down                         # remove this chapter's app (keeps the cluster)
 ```
 
-Chapters 13–18 (three phases, until they move over):
+Chapters 16–18 (three phases, until they move over):
 
 ```bash
-cd chapter-13-retraining/cloud
+cd chapter-16-llm/cloud
 bash deploy.sh build    # build the image, push to ECR
 bash deploy.sh 2a && bash test.sh 2a    # Phase 2A: plain YAML
 bash deploy.sh 2b && bash test.sh 2b    # Phase 2B: Helm

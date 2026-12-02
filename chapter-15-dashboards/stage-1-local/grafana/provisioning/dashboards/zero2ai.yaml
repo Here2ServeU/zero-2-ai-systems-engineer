@@ -1,0 +1,10 @@
+# Dashboards come from files (from Git), not from clicks.
+apiVersion: 1
+providers:
+  - name: zero2ai
+    folder: Zero2AI
+    type: file
+    disableDeletion: true     # nobody deletes the control room from the UI
+    allowUiUpdates: false     # changes made on screen can't be saved: change the code
+    options:
+      path: /var/lib/grafana/dashboards/zero2ai

@@ -5,6 +5,32 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 
 ## [Unreleased]
 
+### Changed (Batch 3: Chapters 13-15 on the four-stage path)
+- **Chapter 13 (Drift & retraining):** a tested pipeline: PSI drift check against the
+  champion's own training data, a challenger trained on recent labelled transactions, promotion
+  gates (data sanity, recall/precision floors, never worse than the champion on the same rows),
+  and an MLflow registry with `champion` / `candidate` / `previous` aliases and lineage tags.
+  Stage 1: PostgreSQL + MLflow + the job in Docker Compose (calm, storm and strict runs).
+  Stage 3: MLflow on EKS with model files in S3 through Pod Identity and no public entrance.
+  Stage 4: the registry on RDS PostgreSQL (Terraform + mock tests), its password only in Secrets
+  Manager via External Secrets, 2 MLflow copies, human approval, alerts, one-command rollback.
+- **Chapter 14 (Progressive delivery):** a laptop "conductor" (canary steps, blue/green, judged
+  with Chapter 11's SLO numbers; pause on no data) and, in the cloud, Argo Rollouts 1.10.2 taking
+  over the shared chart's pods through `workloadRef`: manual promotion in Stage 3, Prometheus
+  analysis with automatic abort in Stage 4. A check keeps Argo's thresholds equal to the laptop's.
+- **Chapter 15 (Dashboards):** dashboards as Python code (a small builder), tested against a
+  catalog of real metrics, every query syntax-checked by promtool, loaded read-only on the laptop
+  and through the Grafana sidecar on the cluster. A Platform & Cost dashboard with a unit cost
+  (per 1,000 fraud checks); Stage 4 adds OpenCost and unit-tested alerts for the control room itself.
+- **Every stage of Chapters 13-15 opens BUILD IT with "Do it by hand first"**: the commands each
+  `make` target runs. (Chapters 07-12 and 16-18 get the same in the next batch.)
+- **Shared chart 1.2.0** (backward-compatible): `serviceMonitor.podTargetLabels`.
+- New CI workflow `ch13-15-ci.yml`.
+
+### Removed (Batch 3)
+- `chapter-13-retraining/cloud/` and the single-file scripts and workflow example;
+  `chapter-14-deployment/cloud/` and `src/`; `chapter-15-dashboards/cloud/` and the single-file app.
+
 ### Changed (Batch 2: Chapters 10-12 on the four-stage path)
 - **Chapter 10 (Kubernetes):** runs Chapter 09's cloud-ready image (gunicorn on 8000, `/ready`,
   user 10001) in every stage. Stage 1: kind (3 nodes, 2 pretend zones) or Docker Desktop with

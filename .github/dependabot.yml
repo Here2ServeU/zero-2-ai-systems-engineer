@@ -56,3 +56,37 @@ updates:
       - /chapter-12-aiops/app
     schedule:
       interval: weekly
+
+  # Chapters 13-15
+  - package-ecosystem: pip
+    directories:
+      - /chapter-13-retraining/app
+      - /chapter-13-retraining/mlflow-server
+      - /chapter-14-deployment/app
+      - /chapter-15-dashboards/app
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-ch13-15:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories:
+      - /chapter-13-retraining/app
+      - /chapter-13-retraining/mlflow-server
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directories:
+      - /chapter-13-retraining/stage-1-local
+      - /chapter-14-deployment/stage-1-local
+      - /chapter-15-dashboards/stage-1-local
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: terraform
+    directory: /chapter-13-retraining/stage-4-harden/terraform
+    schedule:
+      interval: monthly

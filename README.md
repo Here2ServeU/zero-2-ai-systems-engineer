@@ -67,7 +67,12 @@ Every chapter has the same layout (`stage-1-local/` … `stage-4-harden/`, `docs
 ends with `make down` so nothing keeps charging you. See the
 [chapter template](docs/CHAPTER_TEMPLATE.md).
 
-> **Chapters 07–12** are on the four-stage path now. **Chapters 13–18** still use the three-phase
+**`make` is the shortcut, not the lesson.** Every stage first shows the real commands behind each
+`make` target in a **Do it by hand first** block (`docker`, `helm`, `kubectl`, `terraform` …).
+Type them once so you know what happens and can fix it when it breaks; after that, `make` does
+the same steps for you. `make help` in any chapter lists the targets.
+
+> **Chapters 07–15** are on the four-stage path now. **Chapters 16–18** still use the three-phase
 > layout described below and are moving to the four stages next.
 
 From here on, **every chapter builds a platform that companies hire for**, and each one plugs into
@@ -78,14 +83,14 @@ the platform you built in the chapter before:
 | [10 — The Apartment Building (Kubernetes)](chapter-10-kubernetes) | Container platform on Kubernetes (EKS, AKS, GKE) | Platform Engineer, DevOps Engineer |
 | [11 — The Health Monitor (Observability)](chapter-11-monitoring) | Observability platform: metrics, traces, SLOs, burn-rate alerts | Site Reliability Engineer (SRE) |
 | [12 — The Night Guard (AIOps)](chapter-12-aiops) | Self-healing (AIOps) platform with guardrails | SRE, AIOps Engineer |
-| [13 — Notice when the world changes (Drift & retraining)](chapter-13-retraining) | MLOps continuous-training platform | MLOps Engineer |
-| [14 — Release changes without scary surprises](chapter-14-deployment) | Progressive delivery platform | Release Engineer, DevOps Engineer |
-| [15 — Dashboards you can watch (Grafana)](chapter-15-dashboards) | SRE dashboards and alerting platform | SRE, Observability Engineer |
+| [13 — The Weather Station (Drift & retraining)](chapter-13-retraining) | MLOps continuous-training platform: drift checks, promotion gates, model registry | MLOps Engineer |
+| [14 — The Test Kitchen (Progressive delivery)](chapter-14-deployment) | Progressive delivery platform: canary, analysis, automatic rollback (Argo Rollouts) | Release Engineer, DevOps Engineer |
+| [15 — The Control Room (Dashboards as code)](chapter-15-dashboards) | Dashboards-as-code and cost visibility platform (Grafana, OpenCost) | SRE, Observability Engineer, FinOps |
 | [16 — Talk to a smart writing robot (LLM)](chapter-16-llm) | LLM application (AI gateway) platform | AI Engineer, AI Platform Engineer |
 | [17 — Give the robot your own notes to read (RAG)](chapter-17-rag) | Enterprise knowledge (RAG) platform | AI Engineer, ML Engineer |
 | [18 — Run the smart robot for real (Production LLM)](chapter-18-prodllm) | Production GenAI (LLMOps) platform — the capstone | LLMOps Engineer, AI Platform Engineer |
 
-### How Chapters 13–18 work today: three phases
+### How Chapters 16–18 work today: three phases
 
 Big companies never put a brand-new idea straight into production. They try it small, move it
 somewhere real, then harden it. You'll do exactly the same, in every chapter:

@@ -1,0 +1,38 @@
+# Alerts for things only the control room's view shows: a release that was
+# aborted, a cluster that's nearly full, and dashboards that went blind.
+# Unit-tested with promtool (stage-4-harden/tests/control-room-rules.test.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: control-room
+  namespace: zero2ai
+  labels:
+    app.kubernetes.io/name: control-room
+    app.kubernetes.io/part-of: zero2ai
+spec:
+  groups:
+    - name: control-room
+      rules:
+        - alert: ReleaseAborted
+          expr: max by (name) (rollout_info{namespace="zero2ai", phase="Degraded"}) == 1
+          for: 1m
+          labels: {severity: warning}
+          annotations:
+            summary: "Release {{ $labels.name }} was aborted; customers are on the stable version"
+            runbook: "chapter-15-dashboards/docs/runbook.md#releaseaborted"
+        - alert: ClusterCpuNearlyFull
+          expr: |
+            sum(kube_pod_container_resource_requests{resource="cpu"})
+              / sum(kube_node_status_allocatable{resource="cpu"}) > 0.85
+          for: 15m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $value | humanizePercentage }} of the cluster's CPU is booked; new pods will wait"
+            runbook: "chapter-15-dashboards/docs/runbook.md#clustercpunearlyfull"
+        - alert: ControlRoomBlind
+          expr: absent(up{job=~"metrics-api|fraud-live"} == 1)
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "No fraud API is being scraped: the control room shows nothing about customers"
+            runbook: "chapter-15-dashboards/docs/runbook.md#controlroomblind"

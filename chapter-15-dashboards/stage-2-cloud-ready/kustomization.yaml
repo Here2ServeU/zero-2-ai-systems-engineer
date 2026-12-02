@@ -1,0 +1,18 @@
+# Stage 2/3: the dashboards as ConfigMaps. The platform's Grafana has a sidecar
+# that loads any ConfigMap labelled grafana_dashboard=1, in any namespace.
+#   kubectl kustomize stage-2-cloud-ready        (see what will be applied)
+#   kubectl apply -k stage-2-cloud-ready         (apply it)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: zero2ai
+generatorOptions:
+  disableNameSuffixHash: true     # stable names: re-applying updates, never duplicates
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/name: control-room
+    app.kubernetes.io/part-of: zero2ai
+configMapGenerator:
+  - name: zero2ai-control-room
+    files: [dashboards/control-room.json]
+  - name: zero2ai-platform-cost
+    files: [dashboards/platform-cost.json]

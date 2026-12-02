@@ -183,7 +183,7 @@ here. No definition assumes you already know another hard word.
 - **ADR (Architecture Decision Record)** — A short note: the choice, the options, and why.
 - **Runbook** — Step-by-step instructions for when an alarm fires.
 
-## The platform chapters (Chapters 10–12, four stages)
+## The platform chapters (Chapters 10–15, four stages)
 
 - **kind** — "Kubernetes in Docker": a free practice cluster on your laptop.
 - **Probes (startup / readiness / liveness)** — "finished starting?", "ready for visitors?",
@@ -207,6 +207,24 @@ here. No definition assumes you already know another hard word.
 - **z-score** — How many standard deviations a reading is from normal.
 - **Guardrail / kill switch** — A rule that limits what automation may do / one action that stops it.
 - **Audit trail** — A record of what was done, by whom (or what), and why.
+- **PSI (Population Stability Index)** — One number for how much a feature's values moved since
+  training: under 0.1 stable, 0.1–0.2 worth a look, 0.2+ drifted.
+- **Champion / challenger** — The model serving today / a new one trying to replace it, both scored
+  on the same new rows.
+- **Promotion gate** — One check a model must pass before it serves customers.
+- **Model alias** — A movable label on a model version in the registry (`champion`, `candidate`,
+  `previous`); promotion and rollback move the label.
+- **Lineage** — The record of which data and which code produced a model.
+- **skops** — A safe way to save scikit-learn models: unlike pickle, loading it can't run hidden code.
+- **Progressive delivery** — Releasing in small checked steps (canary) instead of all at once.
+- **Argo Rollouts / Rollout** — A Kubernetes controller for canary and blue/green releases / its
+  replacement for a Deployment that releases in steps and can abort.
+- **Analysis (inconclusive)** — An automatic check of the canary's numbers; "inconclusive" means
+  too little data, so the release pauses instead of guessing.
+- **Dashboards as code** — Dashboards written as files in Git and loaded by Grafana, not clicked.
+- **Grafana sidecar** — A helper container that loads every ConfigMap with a given label as a dashboard.
+- **Unit cost** — What one unit of business work costs (e.g. 1,000 fraud checks).
+- **OpenCost** — Open-source tool that prices each pod from the real node prices.
 
 ## The cloud track (Chapters 10–18)
 

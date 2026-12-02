@@ -83,18 +83,17 @@ variable "alb_admin_cidrs" {
   description = "Who may open Prometheus and Alertmanager (they have no login). platform-up.sh sets this to your public IP. Empty = not exposed."
 }
 
-# Listener port each chapter's Phase 3 app gets on the shared ALB. Must match
-# ingress.port in that chapter's cloud/phase3-production values. Only used to draw the
+# Listener port each chapter's cloud app gets on the shared ALB. Must match
+# ingress.port in that chapter's Stage 3 values (Chapters 16-18: cloud/phase3-production). Only used to draw the
 # landing page; the apps open their own ports when they are deployed.
 variable "app_ports" {
   type = map(number)
   default = {
-    "Ch10 fraud-api"     = 8010
-    "Ch11 metrics-api"   = 8011
-    "Ch14 fraud-router"  = 8014
-    "Ch15 monitored-api" = 8015
-    "Ch16 llm-api"       = 8016
-    "Ch17 rag-api"       = 8017
-    "Ch18 prod-llm"      = 8018
+    "Ch10 fraud-api"   = 8010
+    "Ch11 metrics-api" = 8011
+    "Ch14 fraud-live"  = 8014
+    "Ch16 llm-api"     = 8016
+    "Ch17 rag-api"     = 8017
+    "Ch18 prod-llm"    = 8018
   }
 }

@@ -1,0 +1,20 @@
+# OpenCost (chart opencost 2.5.35 = OpenCost 1.121.5): what each pod really costs,
+# from each node's instance type and the cloud's public price list. It reads the
+# platform's Prometheus; Prometheus scrapes its numbers back for the dashboard.
+opencost:
+  exporter:
+    defaultClusterId: zero2ai-eks-dev   # cloud.sh sets zero2ai-eks-<env>
+    resources:
+      requests: {cpu: 50m, memory: 128Mi}
+      limits: {memory: 512Mi}
+  prometheus:
+    internal:
+      enabled: true
+      serviceName: kube-prometheus-stack-prometheus
+      namespaceName: monitoring
+      port: 9090
+  metrics:
+    serviceMonitor:
+      enabled: true
+  ui:
+    enabled: true          # reach it with: make cost-ui (port-forward; no public entrance)

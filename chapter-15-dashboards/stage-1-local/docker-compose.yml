@@ -1,0 +1,67 @@
+# Stage 1: the control room on your laptop.
+#
+#   fraud-api   :8015  Chapter 11's app (with metrics). Prometheus calls it job "metrics-api".
+#   prometheus  :9015  collects every 5 s; loads Chapter 11's SLO rules
+#   grafana     :3015  the control room: dashboards loaded READ-ONLY from stage-2-cloud-ready/dashboards
+#   customers          normal shoppers plus a few late-night big spenders (so "fraud" shows up)
+#
+# make local   (writes .env with a random Grafana admin password, then docker compose up -d --build)
+name: zero2ai-ch15
+
+services:
+  fraud-api:
+    build: ../../chapter-11-monitoring/app
+    image: zero2ai-metrics-api:ch15-local
+    ports: ["127.0.0.1:8015:8000"]
+    environment:
+      APP_VERSION: ch15-local
+      CHAOS_ERROR_RATE: ${CHAOS_ERROR_RATE:-0}   # make break / make fix
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports: ["127.0.0.1:9015:9090"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=2d"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../../chapter-11-monitoring/stage-1-local/rules.generated.yaml:/etc/prometheus/rules/slo.yaml:ro
+    depends_on: [fraud-api]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["127.0.0.1:3015:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run 'make local' first: it creates stage-1-local/.env}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"      # laptop only: look without logging in ...
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer     # ... but only look
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/zero2ai/control-room.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../stage-2-cloud-ready/dashboards:/var/lib/grafana/dashboards/zero2ai:ro   # the same files the cloud loads
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+  customers:
+    image: curlimages/curl:8.11.1
+    depends_on: [fraud-api]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          for i in 1 2 3 4 5 6 7 8 9; do
+            curl -s -o /dev/null -X POST http://fraud-api:8000/predict -H 'Content-Type: application/json' \
+              -d '{"amount":64.0,"hour":13,"is_weekend":0,"amount_vs_avg":0.9,"is_large_txn":0,"is_late_night":0,"merch_txn_ct":22}'
+          done
+          curl -s -o /dev/null -X POST http://fraud-api:8000/predict -H 'Content-Type: application/json' \
+            -d '{"amount":1450.0,"hour":3,"is_weekend":1,"amount_vs_avg":3.9,"is_large_txn":1,"is_late_night":1,"merch_txn_ct":3}'
+          sleep 0.5
+        done
+    restart: unless-stopped

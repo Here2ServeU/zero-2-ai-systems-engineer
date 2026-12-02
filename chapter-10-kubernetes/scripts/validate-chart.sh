@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # validate-chart.sh: render the shared chart with EVERY chapter's values
-# (Stages 2-4 for Chapters 10-12, Phases 2B/3 for 13-18), offline, and check the YAML. No cluster or AWS needed.
+# (Stages 2-4 for Chapters 10-14, Phases 2B/3 for 16-18; Chapter 15 ships ConfigMaps, not the chart), offline, and check the YAML. No cluster or AWS needed.
 #   bash chapter-10-kubernetes/scripts/validate-chart.sh
 # Uses kubeconform for schema checks if it's installed (CI installs it).
 set -euo pipefail
@@ -39,19 +39,16 @@ c=$ROOT/chapter-12-aiops
 render aiops -f $c/stage-2-cloud-ready/values.yaml
 render aiops -f $c/stage-2-cloud-ready/values.yaml -f $c/stage-3-ship/aws/values.yaml
 render aiops -f $c/stage-2-cloud-ready/values.yaml -f $c/stage-3-ship/aws/values.yaml -f $c/stage-4-harden/values.yaml
-c=$ROOT/chapter-13-retraining/cloud
-render mlflow -f $c/phase2b-helm/mlflow-values.yaml
-render mlflow -f $c/phase2b-helm/mlflow-values.yaml -f $c/phase3-production/mlflow-values.yaml
-render retrain -f $c/phase2b-helm/values.yaml
-render retrain -f $c/phase2b-helm/values.yaml -f $c/phase3-production/values.yaml
-c=$ROOT/chapter-14-deployment/cloud
-render fraud-blue -f $c/phase2b-helm/blue.yaml
-render fraud-green -f $c/phase2b-helm/green.yaml -f $c/phase3-production/app.yaml "${NP[@]}"
-render fraud-router -f $c/phase2b-helm/router.yaml
-render fraud-router -f $c/phase2b-helm/router.yaml -f $c/phase3-production/router.yaml
-c=$ROOT/chapter-15-dashboards/cloud
-render monitored-api -f $c/phase2b-helm/values.yaml --set-file grafanaDashboard.json=$c/dashboard.json
-render monitored-api -f $c/phase2b-helm/values.yaml -f $c/phase3-production/values.yaml --set-file grafanaDashboard.json=$c/dashboard.json "${NP[@]}"
+c=$ROOT/chapter-13-retraining
+for rel in mlflow retrain; do
+  render $rel -f $c/stage-2-cloud-ready/$rel/values.yaml
+  render $rel -f $c/stage-2-cloud-ready/$rel/values.yaml -f $c/stage-3-ship/aws/$rel/values.yaml
+  render $rel -f $c/stage-2-cloud-ready/$rel/values.yaml -f $c/stage-3-ship/aws/$rel/values.yaml -f $c/stage-4-harden/$rel/values.yaml
+done
+c=$ROOT/chapter-14-deployment
+render fraud-live -f $c/stage-2-cloud-ready/values.yaml
+render fraud-live -f $c/stage-2-cloud-ready/values.yaml -f $c/stage-3-ship/aws/values.yaml
+render fraud-live -f $c/stage-2-cloud-ready/values.yaml -f $c/stage-3-ship/aws/values.yaml -f $c/stage-4-harden/values.yaml "${NP[@]}"
 c=$ROOT/chapter-16-llm/cloud
 render llm-api -f $c/phase2b-helm/values.yaml
 render llm-api -f $c/phase2b-helm/values.yaml -f $c/phase3-production/values.yaml "${NP[@]}"
@@ -86,6 +83,15 @@ if echo "$out" | grep -q 'name: fraud-api-slo-alerts' && echo "$out" | grep -q '
   echo "[OK] metrics-api: SLO rule groups rendered"
 else
   echo "[ERROR] metrics-api SLO rule groups missing"; fail=1
+fi
+
+# Chapter 14: the Deployment is only the recipe (0 copies) and metrics carry the Rollout's role label.
+c=$ROOT/chapter-14-deployment
+out=$(helm template fraud-live "$CHART" "${IMG[@]}" -f "$c/stage-2-cloud-ready/values.yaml")
+if echo "$out" | grep -q '^  replicas: 0' && echo "$out" | grep -q 'podTargetLabels'; then
+  echo "[OK] fraud-live: 0-copy recipe for the Rollout, role label copied onto metrics"
+else
+  echo "[ERROR] fraud-live: expected replicas 0 and serviceMonitor.podTargetLabels"; fail=1
 fi
 
 [ $fail -eq 0 ] && echo "All chart renders are valid." || { echo "Some renders failed."; exit 1; }

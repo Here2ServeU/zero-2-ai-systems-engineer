@@ -111,12 +111,12 @@ variable "node_max_size" {
 variable "ecr_repositories" {
   type = list(string)
   default = [
-    "fraud-api",     # Chapter 10 (chapter-09-cicd/app) and 14 (chapter-10-kubernetes/fraud-api)
-    "metrics-api",   # Chapter 11
+    "fraud-api",     # Chapter 10 (chapter-09-cicd/app)
+    "metrics-api",   # Chapters 11, 14 (fraud-live) and 15
     "aiops",         # Chapter 12
     "retrain",       # Chapter 13 (drift check + retraining job)
     "mlflow",        # Chapter 13 (MLflow tracking server)
-    "monitored-api", # Chapter 15
+    "monitored-api", # old Chapter 15 app; kept so an existing platform keeps its images
     "llm-api",       # Chapter 16
     "rag-api",       # Chapter 17
     "prod-llm",      # Chapter 18

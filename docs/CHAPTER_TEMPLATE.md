@@ -44,7 +44,9 @@ chapter-NN-name/
 
 1. **SEE IT**: the finished result first.
 2. **UNDERSTAND IT**: everyday picture, then a diagram, then the real term.
-3. **BUILD IT**: I do, we do, you do.
+3. **BUILD IT**: I do, we do, you do. It starts with **Do it by hand first**: the real commands
+   the stage's `make` targets run, in order, one line each on what they do, then "Next time,
+   `make <target>` does all of this for you." Type them once; then let `make` do it.
 4. **CHECK IT**: one command, and the exact green result you should see.
 5. **REMEMBER IT**: one recall question and the block's place on the [course map](../COURSE_MAP.md).
 

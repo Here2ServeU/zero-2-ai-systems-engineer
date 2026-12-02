@@ -1,0 +1,61 @@
+# promtool test rules: feed made-up numbers, check which alerts fire.
+# `make check` extracts the rules from control-room-rules.yaml to control-room-rules.plain.yaml first.
+rule_files: [control-room-rules.plain.yaml]
+evaluation_interval: 1m
+
+tests:
+  - name: an aborted release fires; a healthy one doesn't
+    interval: 1m
+    input_series:
+      - series: 'rollout_info{namespace="zero2ai", name="fraud-live", phase="Degraded"}'
+        values: "1x5"
+      - series: 'rollout_info{namespace="zero2ai", name="other", phase="Healthy"}'
+        values: "1x5"
+      - series: 'up{job="fraud-live"}'
+        values: "1x5"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ReleaseAborted
+        exp_alerts:
+          - exp_labels: {severity: warning, name: fraud-live}
+            exp_annotations:
+              summary: "Release fraud-live was aborted; customers are on the stable version"
+              runbook: "chapter-15-dashboards/docs/runbook.md#releaseaborted"
+
+  - name: CPU booked above 85% for 15 minutes fires; 80% doesn't
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_resource_requests{resource="cpu", pod="a"}'
+        values: "1.8x20"
+      - series: 'kube_node_status_allocatable{resource="cpu", node="n1"}'
+        values: "2x20"
+      - series: 'up{job="metrics-api"}'
+        values: "1x20"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ClusterCpuNearlyFull
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: ClusterCpuNearlyFull
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "90% of the cluster's CPU is booked; new pods will wait"
+              runbook: "chapter-15-dashboards/docs/runbook.md#clustercpunearlyfull"
+
+  - name: the control room goes blind when no fraud API is scraped
+    interval: 1m
+    input_series:
+      - series: 'up{job="metrics-api"}'
+        values: "1 1 0 0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: ControlRoomBlind
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: ControlRoomBlind
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "No fraud API is being scraped: the control room shows nothing about customers"
+              runbook: "chapter-15-dashboards/docs/runbook.md#controlroomblind"
