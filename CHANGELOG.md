@@ -30,6 +30,7 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 
 ### Fixed (Batch 3)
 - Chapters 13 and 15 Stage 1: compose values containing `: ` are quoted (`docker compose config` failed).
+- Chapter 13: the MLflow server uses psycopg 3 (SQLAlchemy 2.1 picks it for `postgresql://` URLs).
 
 ### Removed (Batch 3)
 - `chapter-13-retraining/cloud/` and the single-file scripts and workflow example;
