@@ -35,7 +35,7 @@ services:
       CHAOS_DELAY_MS: ${CANARY_DELAY_MS:-0}
 
   router:
-    image: nginx:1.27-alpine
+    image: nginx:1.31-alpine
     ports: ["127.0.0.1:8014:80"]
     command: ["nginx", "-c", "/etc/nginx/zero2ai/nginx.conf", "-g", "daemon off;"]
     volumes: ["./router:/etc/nginx/zero2ai:ro"]
