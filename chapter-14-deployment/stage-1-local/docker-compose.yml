@@ -51,7 +51,7 @@ services:
     restart: unless-stopped
 
   customers:
-    image: curlimages/curl:8.11.1
+    image: curlimages/curl:8.23.0
     depends_on: [router]
     entrypoint: ["sh", "-c"]
     command:
