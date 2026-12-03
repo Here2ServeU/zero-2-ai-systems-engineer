@@ -10,7 +10,7 @@ name: zero2ai-ch13
 
 services:
   postgres:
-    image: postgres:17-alpine   # major version pinned; Dependabot can pin the patch
+    image: postgres:19-alpine   # major version pinned; Dependabot can pin the patch
     environment:
       POSTGRES_USER: mlflow
       POSTGRES_DB: mlflow
