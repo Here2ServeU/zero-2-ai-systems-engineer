@@ -1,14 +1,14 @@
 # The MLflow tracking server and model registry, same image on the laptop and in the cloud.
 # No keys inside: on the laptop compose passes MinIO settings; on EKS the
 # "mlflow" service account gets S3 access through Pod Identity.
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 LABEL org.opencontainers.image.title="zero2ai-mlflow" \
       org.opencontainers.image.description="MLflow tracking server + model registry (Chapter 13)" \
       org.opencontainers.image.source="https://github.com/Here2ServeU/zero-2-ai-systems-engineer"
