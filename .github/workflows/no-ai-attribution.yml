@@ -1,0 +1,46 @@
+name: no-ai-attribution
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Reject Claude/Anthropic authors or co-authors
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            range="$HEAD"
+          else
+            range="$BASE..$HEAD"
+          fi
+          pattern='co-authored-by:.*(claude|anthropic)|noreply@anthropic\.com|generated with \[?claude'
+          bad=$(git log --format='%H%n%an <%ae>%n%cn <%ce>%n%B' "$range" | grep -i -E "$pattern|^claude|<[^>]*anthropic" || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Claude/Anthropic attribution found in commits:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "No Claude/Anthropic attribution found."
+
+      - name: Reject attribution in PR description
+        if: github.event_name == 'pull_request'
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s' "$BODY" | grep -i -E 'generated with \[?claude|co-authored-by:.*(claude|anthropic)'; then
+            echo "::error::Remove the Claude attribution from the PR description."
+            exit 1
+          fi

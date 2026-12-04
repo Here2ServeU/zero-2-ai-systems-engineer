@@ -1,0 +1,7 @@
+#!/bin/sh
+# Strip any Claude / Anthropic attribution from commit messages.
+msg_file="$1"
+tmp="$(mktemp)"
+grep -v -i -E '^[[:space:]]*co-authored-by:.*(claude|anthropic)|generated with \[?claude|noreply@anthropic\.com' "$msg_file" > "$tmp"
+cat "$tmp" > "$msg_file"
+rm -f "$tmp"
