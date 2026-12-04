@@ -114,3 +114,15 @@ Open the [GLOSSARY](GLOSSARY.md) in a second tab. Whenever you meet a bold word 
 know, look it up there.
 
 Start now: [Chapter 01 — Set up your computer and say hello](chapter-01-setup)
+
+---
+
+## License and attribution
+
+This course is open source under the [MIT License](LICENSE). You are free to use, copy, and adapt this code in your own projects and at work, as long as you keep the copyright and license notice.
+
+**Zero 2 AI Systems Engineer Course** by **Transformed 2 Succeed (T2S)**, taught by **Emmanuel Naweji**, Ph.D. Researcher in applied Agentic AI and Robotics for highly regulated environments.
+
+If this course helped you, a credit like this in your project's README is appreciated:
+
+> Based on the Zero 2 AI Systems Engineer Course by Transformed 2 Succeed (T2S), taught by Emmanuel Naweji.
