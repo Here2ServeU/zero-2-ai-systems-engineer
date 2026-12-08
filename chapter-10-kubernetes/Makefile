@@ -1,5 +1,5 @@
 # Chapter 10: the Apartment Building (Kubernetes)
-#   make cluster / local / local-test / heal / local-down     Stage 1  free
+#   make cluster / local (or local-up) / local-test / heal / local-down     Stage 1  free
 #   make check / local-helm / local-helm-down                 Stage 2  free
 #   make platform-up / build / ship / test                    Stage 3  costs money while it runs
 #   make harden / harden-policy / test4                       Stage 4  costs money while it runs
@@ -24,7 +24,7 @@ GITHUB_REPOSITORY ?= $(shell git config --get remote.origin.url | sed -E 's#^(gi
 
 export ENV
 
-.PHONY: help tools cluster local local-test heal local-down check local-helm local-helm-down \
+.PHONY: help tools cluster local local-up local-test heal local-down check local-helm local-helm-down \
         platform-up platform-down build ship test harden harden-policy test4 down urls
 
 help: ## List the commands (README.md shows the commands behind each one)
@@ -43,6 +43,8 @@ cluster: ## Stage 1: create a 3-node practice cluster with kind (skip if you use
 
 local: ## Stage 1: build this chapter's app, deploy 2 copies with plain YAML, wait for Ready
 	bash $(ROOT)/scripts/local-up.sh
+
+local-up: local ## Stage 1: same as 'make local'
 
 local-test: ## Stage 1: call /health, /ready, /predict through the Service
 	bash $(ROOT)/scripts/local-test.sh
