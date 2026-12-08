@@ -96,6 +96,28 @@ Stages 1 and 2 cost nothing. Stages 3 and 4 use a real cloud account.
 
 ---
 
+> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
+> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
+>
+> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
+>    ```powershell
+>    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
+>    ```
+>    then, inside the Ubuntu window:
+>    ```bash
+>    sudo apt update && sudo apt install -y make
+>    ```
+> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
+>    **one** of these:
+>    ```powershell
+>    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
+>    choco install make                 # if you use Chocolatey (run as Administrator)
+>    scoop install make                 # if you use Scoop
+>    ```
+>    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
+>
+> Check it worked: `make --version` should print a version number.
+
 ## Stage 1 — Build it locally
 
 **Goal:** Terraform builds and runs your fraud API on your laptop. Free. No cloud account.
