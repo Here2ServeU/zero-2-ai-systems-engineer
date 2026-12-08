@@ -111,7 +111,7 @@ variable "node_max_size" {
 variable "ecr_repositories" {
   type = list(string)
   default = [
-    "fraud-api",     # Chapter 10 (chapter-09-cicd/app)
+    "fraud-api",     # Chapter 10 (chapter-10-kubernetes/app)
     "metrics-api",   # Chapters 11, 14 (fraud-live) and 15
     "aiops",         # Chapter 12
     "retrain",       # Chapter 13 (drift check + retraining job)

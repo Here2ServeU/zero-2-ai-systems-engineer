@@ -12,7 +12,7 @@ TF     ?= terraform
 
 ROOT   := $(abspath .)
 CHART  := $(ROOT)/helm/zero2ai-app
-APPSRC := $(abspath ../chapter-09-cicd/app)
+APPSRC := $(ROOT)/app
 CLOUDSH:= $(ROOT)/stage-3-ship/aws/cloud.sh
 V2     := -f $(ROOT)/stage-2-cloud-ready/values.yaml
 V3     := $(V2) -f $(ROOT)/stage-3-ship/aws/values.yaml
@@ -41,7 +41,7 @@ cluster: ## Stage 1: create a 3-node practice cluster with kind (skip if you use
 	kind create cluster --name zero2ai --config $(ROOT)/stage-1-local/kind-config.yaml
 	kubectl get nodes -L topology.kubernetes.io/zone
 
-local: ## Stage 1: build Chapter 09's app, deploy 2 copies with plain YAML, wait for Ready
+local: ## Stage 1: build this chapter's app, deploy 2 copies with plain YAML, wait for Ready
 	bash $(ROOT)/scripts/local-up.sh
 
 local-test: ## Stage 1: call /health, /ready, /predict through the Service
@@ -88,7 +88,7 @@ platform-up: ## Stage 3 (AWS): build the shared EKS platform (~20 min*, see PLAT
 urls: ## Stage 3 (AWS): print every platform address
 	bash $(ROOT)/scripts/urls.sh
 
-build: ## Stage 3 (AWS): build Chapter 09's app for linux/amd64 and push it to ECR
+build: ## Stage 3 (AWS): build this chapter's app for linux/amd64 and push it to ECR
 	bash $(CLOUDSH) build
 
 ship: ## Stage 3: deploy (CLOUD=aws|azure|gcp)

@@ -10,7 +10,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # the chapter folder
 IMAGE="zero2ai-fraud-api:ch10-local"
-APP_SRC="$(cd "$HERE/../chapter-09-cicd/app" && pwd)"   # Chapter 09's cloud-ready app
+APP_SRC="$HERE/app"   # this chapter's own copy of the fraud API (no other chapter needed)
 APP=zero2ai-fraud-api
 
 say()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
@@ -21,7 +21,7 @@ say "Step 1/5: checking your laptop"
 CALLED_FROM_LOCAL_UP=1 bash "$HERE/scripts/local-check.sh"
 CTX="$(kubectl config current-context)"
 
-say "Step 2/5: building the image $IMAGE (from chapter-09-cicd/app)"
+say "Step 2/5: building the image $IMAGE (from chapter-10-kubernetes/app)"
 echo "The first build downloads Python and libraries: allow a few minutes."
 docker build -t "$IMAGE" "$APP_SRC"
 ok "Image built"

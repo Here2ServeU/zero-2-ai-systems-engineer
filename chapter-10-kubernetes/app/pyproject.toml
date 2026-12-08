@@ -1,0 +1,21 @@
+[project]
+name = "zero2ai-fraud-api"
+version = "0.9.0"
+description = "Zero2AI fraud API, cloud-ready edition (Chapter 09)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, B: likely bugs, S: security, UP: modern Python
+select = ["E", "F", "I", "B", "S", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"] # assert is how pytest checks things
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --cov=fraud_api --cov-report=term-missing"

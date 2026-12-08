@@ -8,7 +8,6 @@ on:
   push:
     branches: [main]
     paths:
-      - "chapter-09-cicd/app/**"
       - "chapter-10-kubernetes/**"
       - "chapter-11-monitoring/**"
       - "chapter-12-aiops/**"
@@ -30,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [chapter-11-monitoring/app, chapter-12-aiops/app]
+        app: [chapter-10-kubernetes/app, chapter-11-monitoring/app, chapter-12-aiops/app]
     defaults:
       run:
         working-directory: ${{ matrix.app }}

@@ -18,7 +18,7 @@ probes:
 
 podSecurityContext:
   runAsNonRoot: true
-  runAsUser: 10001        # matches USER in chapter-09-cicd/app/Dockerfile
+  runAsUser: 10001        # matches USER in app/Dockerfile
   runAsGroup: 10001
   fsGroup: 10001
   seccompProfile:

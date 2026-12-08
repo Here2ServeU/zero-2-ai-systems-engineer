@@ -1,7 +1,7 @@
 # Chapter 10 — The Apartment Building: run many copies safely (Kubernetes)
 
 > Matches **Chapter 10** in the book. Block **4 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.10.0`. Runs the image you built and signed in [Chapter 09](../chapter-09-cicd),
+> Milestone tag: `v0.10.0`. Runs its own copy of the app from [Chapter 09](../chapter-09-cicd) (in `app/`, so this chapter works on its own),
 > and builds the **cloud platform** Chapters 11–18 run on ([PLATFORM.md](PLATFORM.md)).
 
 | Stage | Label |
@@ -127,7 +127,7 @@ kubectl get nodes          # every node: Ready
 (`scripts/local-up.sh`) and `make local-test` run:
 
 ```bash
-docker build -t zero2ai-fraud-api:ch10-local ../chapter-09-cicd/app      # Chapter 09's app
+docker build -t zero2ai-fraud-api:ch10-local app                        # this chapter's app
 kind load docker-image zero2ai-fraud-api:ch10-local --name zero2ai       # copy it into the cluster (kind)
 kubectl apply -f stage-1-local/deployment.yaml -f stage-1-local/service.yaml
 kubectl rollout status deployment/zero2ai-fraud-api --timeout=180s       # wait for 2 Ready copies
@@ -256,7 +256,7 @@ Then `make local-helm-down`.
 ```text
  your laptop ── make platform-up ──▶ Terraform: VPC, EKS, ECR, IAM (terraform/eks)
                                       Helm: LB controller, metrics, autoscaler, Prometheus (terraform/eks-addons)
-             ── make build ────────▶ docker build chapter-09-cicd/app (linux/amd64) → ECR
+             ── make build ────────▶ docker build app/ (linux/amd64) → ECR
              ── make ship ─────────▶ helm upgrade --install fraud-api  (Stage 2 + Stage 3 values)
                                       ingress joins the platform ALB on :8010, your IP only
 ```
@@ -285,7 +285,7 @@ aws eks update-kubeconfig --name zero2ai-eks-dev --region us-east-1
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 IMAGE=$ACCOUNT.dkr.ecr.us-east-1.amazonaws.com/zero2ai-dev/fraud-api:$(git rev-parse --short HEAD)
 aws ecr get-login-password | docker login --username AWS --password-stdin "${IMAGE%%/*}"
-docker build --platform linux/amd64 -t "$IMAGE" ../chapter-09-cicd/app && docker push "$IMAGE"
+docker build --platform linux/amd64 -t "$IMAGE" app && docker push "$IMAGE"
 # make ship: the chart, a door on the platform ALB (:8010) for your IP only; --atomic undoes a failure
 helm upgrade --install fraud-api helm/zero2ai-app -n zero2ai --create-namespace \
   -f stage-2-cloud-ready/values.yaml -f stage-3-ship/aws/values.yaml \

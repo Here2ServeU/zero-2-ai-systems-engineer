@@ -44,7 +44,7 @@ image_for_stage4() {
 case "${1:-}" in
   build)
     use_cluster
-    build_push "$APP" "$REPO_ROOT/chapter-09-cicd/app"
+    build_push "$APP" "$CH/app"
     ;;
   ship)
     use_cluster

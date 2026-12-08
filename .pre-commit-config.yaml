@@ -24,9 +24,9 @@ repos:
     rev: v0.17.6
     hooks:
       - id: ruff
-        files: ^chapter-09-cicd/app/
+        files: ^chapter-(09-cicd|10-kubernetes)/app/
       - id: ruff-format
-        files: ^chapter-09-cicd/app/
+        files: ^chapter-(09-cicd|10-kubernetes)/app/
 
   - repo: https://github.com/antonbabenko/pre-commit-terraform
     rev: v1.96.2

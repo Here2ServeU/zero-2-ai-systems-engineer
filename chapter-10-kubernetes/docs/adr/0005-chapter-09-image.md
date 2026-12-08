@@ -3,7 +3,8 @@
 **Status:** Accepted · **Chapter:** 10
 
 ## Decision
-Every stage runs `chapter-09-cicd/app` (gunicorn on 8000, user 10001, `/health` + `/ready`, JSON
+Every stage runs `chapter-10-kubernetes/app`, this chapter's own copy of Chapter 09's app, so
+Chapter 10 never reaches into another chapter's folder (gunicorn on 8000, user 10001, `/health` + `/ready`, JSON
 logs). Stage 4 runs the exact image Chapter 09's release workflow signed (`SIGNED_IMAGE`).
 
 ## Why
