@@ -181,6 +181,7 @@ It deletes a copy on purpose, shows the replacement appearing, and waits until 2
 |---|---|
 | `ErrImagePull` / `ImagePullBackOff` | The cluster can't see your laptop's image. `make local` loads it into kind/minikube; check `kubectl config current-context` isn't an EKS cluster. |
 | Pods `0/1 READY` for a while | The model trains at start-up; `/ready` answers after 10–20 s. Longer: `kubectl logs deploy/zero2ai-fraud-api`. |
+| `make: *** No rule to make target 'local-up'` (or `local`, `local-test` …) | You're in the wrong folder. Run `cd chapter-10-kubernetes`, then try again; `make help` lists this chapter's commands. Still failing? Your copy is older than the `local-up` shortcut: run `git pull`, or use `make local`, which does the same thing. On Windows, run `make` from WSL (Ubuntu) or Git Bash, not PowerShell or Command Prompt. |
 
 ### REMEMBER IT
 

@@ -1,2 +1,7 @@
 # Shell scripts must keep Unix line endings, or bash fails with syntax errors.
 *.sh text eol=lf
+
+# Makefiles must keep Unix line endings too. On Windows, Git can otherwise check them out
+# with CRLF endings, which breaks SHELL := /bin/bash and the recipes.
+Makefile text eol=lf
+*.mk text eol=lf
