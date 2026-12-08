@@ -35,6 +35,29 @@ result: `curl http://localhost:5000/health` answers `healthy` from inside the bo
 
 ---
 
+> **For Windows computer users:** this chapter doesn't need `make` yet, but Chapters 07–18 do, and Windows
+> does not include it. Install it now so you're ready.
+> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
+>
+> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
+>    ```powershell
+>    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
+>    ```
+>    then, inside the Ubuntu window:
+>    ```bash
+>    sudo apt update && sudo apt install -y make
+>    ```
+> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
+>    **one** of these:
+>    ```powershell
+>    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
+>    choco install make                 # if you use Chocolatey (run as Administrator)
+>    scoop install make                 # if you use Scoop
+>    ```
+>    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
+>
+> Check it worked: `make --version` should print a version number.
+
 ## Let's do it, one small step at a time
 
 ### Step 1 — Install Docker Desktop (this is the fiddly part)
