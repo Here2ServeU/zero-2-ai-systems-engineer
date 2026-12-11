@@ -2,5 +2,5 @@
 # boto3: model files in S3 (cloud). psycopg: runs and the registry in PostgreSQL
 # (SQLAlchemy 2.1 uses psycopg 3 for postgresql:// URLs).
 mlflow==3.18.0
-boto3==1.44.17
-psycopg[binary]==3.3.9
+boto3==1.44.20
+psycopg[binary]==3.3.10
