@@ -104,6 +104,12 @@ resource "azurerm_kubernetes_cluster" "this" {
     type = "SystemAssigned"
   }
 
+  # Required since azurerm 5.0. "Manual" = we size the node pool ourselves
+  # (node_count above). "Auto" would turn on Node Auto-Provisioning (Karpenter).
+  node_provisioning_profile {
+    mode = "Manual"
+  }
+
   network_profile {
     network_plugin      = "azure"
     network_plugin_mode = "overlay"
