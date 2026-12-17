@@ -19,8 +19,11 @@ def load_model():
         'is_large_txn': (np.random.rand(n)>0.9).astype(int),
         'is_late_night':(np.random.rand(n)>0.85).astype(int),
         'merch_txn_ct': np.random.randint(1,100,n),
-        'is_fraud': (np.random.rand(n)<0.05).astype(int)
     })
+    # The answer the model learns: big AND late-night payments are fraud.
+    # The label must depend on the clues, or there is no pattern to learn.
+    df['is_fraud'] = (((df['amount'] > 500) & (df['hour'] < 5)) |
+                      ((df['is_large_txn'] == 1) & (df['is_late_night'] == 1))).astype(int)
     X = df[FEATURES]; y = df['is_fraud']
     X_tr,X_te,y_tr,y_te = train_test_split(
         X,y,test_size=0.2,random_state=42)
@@ -30,7 +33,8 @@ def load_model():
     return clf
 
 def predict_one(model, data):
-    row = [[data[f] for f in FEATURES]]
+    import pandas as pd
+    row = pd.DataFrame([[data[f] for f in FEATURES]], columns=FEATURES)
     pred = int(model.predict(row)[0])
     proba = model.predict_proba(row)[0]
     return {

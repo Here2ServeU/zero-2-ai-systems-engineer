@@ -90,7 +90,7 @@ python3 -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activ
 ### Step 3 — Install the helpers (now including MLflow)
 
 ```bash
-pip install mlflow scikit-learn pandas numpy
+pip install "mlflow>=3,<3.10" scikit-learn pandas numpy
 ```
 
 **What you should see:** lots of lines, ending in `Successfully installed mlflow... scikit-learn... pandas... numpy...`.
@@ -282,7 +282,7 @@ python --version
 python -m pip --version
 cls
 python -m pip install --upgrade pip
-python -m pip install mlflow pandas scikit-learn
+python -m pip install "mlflow>=3,<3.10" pandas scikit-learn
 ```
 
 **macOS / Linux (bash or zsh):**
@@ -296,7 +296,7 @@ python --version
 python -m pip --version
 clear
 python -m pip install --upgrade pip
-python -m pip install mlflow pandas scikit-learn
+python -m pip install "mlflow>=3,<3.10" pandas scikit-learn
 ```
 
 **What each line does, in plain words:**
@@ -311,7 +311,7 @@ python -m pip install mlflow pandas scikit-learn
 | Check pip is present | `python -m pip --version` | `python -m pip --version` | Confirms the package installer is ready. |
 | Clear the screen | `cls` | `clear` | Tidies the terminal (purely cosmetic). |
 | Upgrade pip | `python -m pip install --upgrade pip` | `python -m pip install --upgrade pip` | Gets the newest installer so packages install cleanly. |
-| Reinstall the packages | `python -m pip install mlflow pandas scikit-learn` | `python -m pip install mlflow pandas scikit-learn` | Puts MLflow and its friends back into the fresh toolbox. |
+| Reinstall the packages | `python -m pip install "mlflow>=3,<3.10" pandas scikit-learn` | `python -m pip install "mlflow>=3,<3.10" pandas scikit-learn` | Puts MLflow and its friends back into the fresh toolbox. |
 
 > **Why Python 3.12?** If `py -3.12` (Windows) or `python3.12` (macOS/Linux) says it can't find
 > that version, install Python 3.12 first, or use whichever 3.11–3.12 version you have. Very new

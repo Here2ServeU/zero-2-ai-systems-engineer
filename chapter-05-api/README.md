@@ -152,7 +152,7 @@ curl -X POST http://localhost:5000/predict \
 **What you should see:** a JSON answer with a label, something like:
 
 ```
-{"label":"FRAUD","confidence":0.97,"req_id":"a1b2c3d4",...}
+{"confidence":1.0,"label":"FRAUD","model_version":"v1.0.0","prediction":1,"req_id":"a1b2c3d4",...}
 ```
 
 You just let another program (curl) talk to your model over the internet. That same doorway
