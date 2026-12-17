@@ -1,5 +1,4 @@
 # docker-compose.yml
-version: '3.8'
 services:
   fraud-api:
     build: .
@@ -9,7 +8,8 @@ services:
       - FLASK_ENV=production
     restart: unless-stopped
     healthcheck:
-      test: ["CMD","curl","-f",
-        "http://localhost:5000/health"]
+      # python:3.11-slim has no curl, so ask Python itself to knock on /health
+      test: ["CMD","python","-c",
+        "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)"]
       interval: 30s
       retries: 3
