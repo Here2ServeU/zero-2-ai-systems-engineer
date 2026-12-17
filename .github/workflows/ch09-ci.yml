@@ -165,6 +165,8 @@ jobs:
           context: ${{ env.APP_DIR }}
           load: true
           tags: ${{ env.IMAGE }}
+          # Never reuse a cached runtime stage: its apt-get upgrade must see today's fixes.
+          no-cache-filters: runtime
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Scan for known vulnerabilities (grype, fail on high or critical)

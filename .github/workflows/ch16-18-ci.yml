@@ -144,6 +144,8 @@ jobs:
           context: ${{ matrix.context }}
           load: true
           tags: zero2ai-${{ matrix.name }}:ci
+          # Never reuse a cached runtime stage: its apt-get upgrade must see today's fixes.
+          no-cache-filters: runtime
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
       - name: Scan (grype, fail on fixable high or critical)

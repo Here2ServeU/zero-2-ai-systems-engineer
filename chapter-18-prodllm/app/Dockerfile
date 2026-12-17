@@ -7,6 +7,11 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 FROM python:3.15-slim AS runtime
+# Take Debian's security fixes now; the base image is often rebuilt days later.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 LABEL org.opencontainers.image.title="zero2ai-frontdoor" \
       org.opencontainers.image.description="Zero2AI assistant front door (Chapter 18)" \
       org.opencontainers.image.source="https://github.com/Here2ServeU/zero-2-ai-systems-engineer"
