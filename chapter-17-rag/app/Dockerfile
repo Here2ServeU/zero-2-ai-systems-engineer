@@ -15,6 +15,11 @@ RUN mkdir -p /srv/models \
  && EMBEDDER="$EMBEDDER" FASTEMBED_CACHE_PATH=/srv/models python -m rag.index build corpus index
 
 FROM python:3.15-slim AS runtime
+# Take Debian's security fixes now; the base image is often rebuilt days later.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 LABEL org.opencontainers.image.title="zero2ai-rag-api" \
       org.opencontainers.image.description="Zero2AI library: answers from the bank's policies (Chapter 17)" \
       org.opencontainers.image.source="https://github.com/Here2ServeU/zero-2-ai-systems-engineer"

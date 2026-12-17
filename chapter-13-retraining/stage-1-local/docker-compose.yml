@@ -15,7 +15,7 @@ services:
       POSTGRES_USER: mlflow
       POSTGRES_DB: mlflow
       POSTGRES_PASSWORD: "${PG_PASSWORD:?run make local first (it creates stage-1-local/.env)}"
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes: [pgdata:/var/lib/postgresql]   # 18+ keeps its data in a per-version folder under here
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mlflow -d mlflow"]
       interval: 3s

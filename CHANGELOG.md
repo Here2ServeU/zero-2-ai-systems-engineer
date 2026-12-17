@@ -5,6 +5,14 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 
 ## [Unreleased]
 
+### Fixed (CI)
+- Chapter 09-18 images install Debian's security updates at build time, and CI never reuses a cached
+  runtime stage. Fixes the grype failures on CVE-2026-150246 (`passwd`, `login.defs`).
+- Chapter 13 Stage 1: the PostgreSQL volume is mounted at `/var/lib/postgresql`, as version 18+
+  requires. If you ran this stage with an older version, run `make local-down` first (it deletes the
+  laptop registry).
+- `.gitleaksignore`: the reviewed README example tags are listed under their current commit hash.
+
 ### Removed (cleanup)
 - `chapter-10-kubernetes/fraud-api/`: the old Chapter 06 copy; nothing used it after Chapter 14 moved
   to Chapter 09's image.

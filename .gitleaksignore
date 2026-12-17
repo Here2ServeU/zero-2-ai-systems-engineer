@@ -7,3 +7,8 @@ b0be8a3d93dec8e03a54edac47178fa059101bae:chapter-09-cicd/README.md:generic-api-k
 b0be8a3d93dec8e03a54edac47178fa059101bae:chapter-09-cicd/README.md:generic-api-key:26
 b0be8a3d93dec8e03a54edac47178fa059101bae:chapter-09-cicd/README.md:generic-api-key:322
 b0be8a3d93dec8e03a54edac47178fa059101bae:chapter-09-cicd/README.md:generic-api-key:408
+# The same four README lines, under the commit hash they have in today's history.
+e145c35dccc0399c8d401dce85bea69dd2586d89:chapter-09-cicd/README.md:generic-api-key:22
+e145c35dccc0399c8d401dce85bea69dd2586d89:chapter-09-cicd/README.md:generic-api-key:26
+e145c35dccc0399c8d401dce85bea69dd2586d89:chapter-09-cicd/README.md:generic-api-key:322
+e145c35dccc0399c8d401dce85bea69dd2586d89:chapter-09-cicd/README.md:generic-api-key:408
