@@ -118,6 +118,18 @@ its front door: open its landing page in your browser (or `curl` it) to reach Gr
 Prometheus and every chapter's app. It costs money while it runs, and every chapter shows how to
 tear it down.
 
+## Prerequisites: set up your computer
+
+No IT experience needed. Before you start, watch the setup video for your computer.
+It installs Git, Python and VS Code, one click at a time.
+
+| Your computer | Video | Length |
+|---|---|---|
+| Mac | [How to Install Git, Python and Visual Studio Code on Mac](https://www.youtube.com/watch?v=8ZIiXg4XOY0) | about 16 min |
+| Windows | [How to Install Git, Python and Visual Studio Code on Windows](https://www.youtube.com/watch?v=f091sbQSv7I) | about 28 min |
+
+More setup videos: [youtube.com/@BuildWithEmmanuelN](https://www.youtube.com/@BuildWithEmmanuelN).
+
 ## What you need before Chapter 01
 
 Almost nothing. Just:

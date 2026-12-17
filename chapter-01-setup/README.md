@@ -41,6 +41,10 @@ Let's build something real.
 
 ## Let's do it, one small step at a time
 
+> **Prefer a video?** Steps 1, 2 and 4 are shown click by click here:
+> [Mac](https://www.youtube.com/watch?v=8ZIiXg4XOY0) (about 16 min) ·
+> [Windows](https://www.youtube.com/watch?v=f091sbQSv7I) (about 28 min).
+
 ### Step 1 — Install Python
 
 1. Go to **python.org/downloads** in your web browser.
