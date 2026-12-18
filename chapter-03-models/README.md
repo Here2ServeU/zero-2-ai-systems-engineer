@@ -69,7 +69,7 @@ you should see a `src` folder.
 Create and turn on a fresh **virtual environment (venv)**:
 
 ```bash
-python3 -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
+python3 -m venv venv && source venv/bin/activate   # Windows: py source -m venv venv && venv\Scripts\activate
 ```
 
 **What you should see:** your prompt now starts with `(venv)`.
