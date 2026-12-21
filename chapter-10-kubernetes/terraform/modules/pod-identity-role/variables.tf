@@ -23,6 +23,13 @@ variable "managed_policy_arns" {
 }
 
 variable "inline_policy_json" {
-  type    = string
-  default = null
+  type        = string
+  default     = null
+  description = "Inline IAM policy JSON. Only used when attach_inline_policy = true."
+}
+
+variable "attach_inline_policy" {
+  type        = bool
+  default     = false
+  description = "Set true when passing inline_policy_json. A separate flag because the JSON may not be known until apply, and Terraform must know at plan time whether to create the policy."
 }

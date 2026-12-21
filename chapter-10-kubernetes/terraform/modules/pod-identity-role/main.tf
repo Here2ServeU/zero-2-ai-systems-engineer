@@ -4,7 +4,7 @@
 #   pod (service account X in namespace Y) --EKS Pod Identity--> IAM role
 #
 # Give it AWS-managed policies (managed_policy_arns), your own JSON
-# (inline_policy_json), or both.
+# (inline_policy_json + attach_inline_policy = true), or both.
 ###############################################################################
 
 data "aws_iam_policy_document" "assume" {
@@ -30,7 +30,9 @@ resource "aws_iam_role_policy_attachment" "managed" {
 }
 
 resource "aws_iam_role_policy" "inline" {
-  count = var.inline_policy_json == null ? 0 : 1
+  # count must be known at plan time. The policy JSON often isn't (it can hold
+  # the ARN of a bucket created in the same apply), so a plain flag decides.
+  count = var.attach_inline_policy ? 1 : 0
 
   name   = "${var.name}-inline"
   role   = aws_iam_role.this.id

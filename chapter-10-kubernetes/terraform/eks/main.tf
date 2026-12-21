@@ -137,20 +137,22 @@ module "ecr" {
 module "alb_controller_role" {
   source = "../modules/pod-identity-role"
 
-  name               = "${local.cluster_name}-alb-controller"
-  cluster_name       = module.eks.cluster_name
-  namespace          = "kube-system"
-  service_account    = "aws-load-balancer-controller"
-  inline_policy_json = file("${path.module}/iam/aws-load-balancer-controller.json")
+  name                 = "${local.cluster_name}-alb-controller"
+  cluster_name         = module.eks.cluster_name
+  namespace            = "kube-system"
+  service_account      = "aws-load-balancer-controller"
+  attach_inline_policy = true
+  inline_policy_json   = file("${path.module}/iam/aws-load-balancer-controller.json")
 }
 
 module "cluster_autoscaler_role" {
   source = "../modules/pod-identity-role"
 
-  name            = "${local.cluster_name}-cluster-autoscaler"
-  cluster_name    = module.eks.cluster_name
-  namespace       = "kube-system"
-  service_account = "cluster-autoscaler"
+  name                 = "${local.cluster_name}-cluster-autoscaler"
+  cluster_name         = module.eks.cluster_name
+  namespace            = "kube-system"
+  service_account      = "cluster-autoscaler"
+  attach_inline_policy = true
   inline_policy_json = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -193,10 +195,11 @@ module "cluster_autoscaler_role" {
 module "external_secrets_role" {
   source = "../modules/pod-identity-role"
 
-  name            = "${local.cluster_name}-external-secrets"
-  cluster_name    = module.eks.cluster_name
-  namespace       = "external-secrets"
-  service_account = "external-secrets"
+  name                 = "${local.cluster_name}-external-secrets"
+  cluster_name         = module.eks.cluster_name
+  namespace            = "external-secrets"
+  service_account      = "external-secrets"
+  attach_inline_policy = true
   inline_policy_json = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -260,11 +263,12 @@ module "mlflow_role" {
   for_each = toset(["mlflow", "retrain"])
   source   = "../modules/pod-identity-role"
 
-  name               = "${local.cluster_name}-${each.value}"
-  cluster_name       = module.eks.cluster_name
-  namespace          = local.app_namespace
-  service_account    = each.value
-  inline_policy_json = local.ml_artifacts_policy
+  name                 = "${local.cluster_name}-${each.value}"
+  cluster_name         = module.eks.cluster_name
+  namespace            = local.app_namespace
+  service_account      = each.value
+  attach_inline_policy = true
+  inline_policy_json   = local.ml_artifacts_policy
 }
 
 # ----------------------------------------------------------------------------
