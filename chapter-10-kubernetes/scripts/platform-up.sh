@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # platform-up.sh <env>: build the whole cloud platform for one environment.
+#   0. checks your AWS login may do everything below (check-aws-permissions.sh,
+#      ~10 seconds), so a missing permission stops it BEFORE anything is built
 #   1. checks Chapter 10's state backend exists (terraform/backend; created if not)
 #   2. terraform apply  chapter-10-kubernetes/terraform/eks         (network, cluster, ECR, IAM)
 #   3. terraform apply  chapter-10-kubernetes/terraform/eks-addons  (Helm: LB controller, monitoring, ...
@@ -10,6 +12,9 @@ set -euo pipefail
 ENV="${1:-${ENV:-dev}}"; export ENV
 source "$(dirname "$0")/lib.sh"
 require_tools aws terraform kubectl helm
+
+# Stop now, not 15 minutes into terraform apply, if your login lacks a permission.
+bash "$SCRIPTS_DIR/check-aws-permissions.sh" "$ENV"
 
 BACKEND="$TF_DIR/backend"
 say "Checking the Terraform state backend (chapter-10-kubernetes/terraform/backend)"

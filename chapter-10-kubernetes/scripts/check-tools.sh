@@ -21,6 +21,7 @@ check curl      "curl --version"                  "comes with Git Bash / macOS /
 echo
 if aws sts get-caller-identity >/dev/null 2>&1; then
   echo "AWS login: $(aws sts get-caller-identity --query Arn --output text)"
+  echo "  Its permissions: bash chapter-10-kubernetes/scripts/check-aws-permissions.sh   (platform-up.sh runs it too)"
 else
   echo "AWS login: NOT logged in. Run: aws configure   (Chapter 07)"; fail=1
 fi

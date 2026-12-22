@@ -64,7 +64,8 @@ chapter-10-kubernetes/
 ├── scripts/
 │   ├── platform-up.sh / platform-down.sh   # build / destroy the whole platform
 │   ├── urls.sh / status.sh                 # every ALB address / what's running
-│   ├── check-tools.sh / put-llm-secret.sh / validate-chart.sh
+│   ├── check-tools.sh / check-aws-permissions.sh   # tools installed? AWS login allowed?
+│   ├── put-llm-secret.sh / validate-chart.sh
 │   ├── lib.sh                              # shared helpers every chapter's stage-3-ship/aws/cloud.sh sources
 │   └── local-up.sh / local-test.sh / local-down.sh   # Chapter 10, Stage 1 (kind/Docker Desktop/minikube)
 └── stage-3-ship/aws/cloud.sh   # Chapter 10's Stage 3-4 deploy script (every chapter has its own)
@@ -96,6 +97,19 @@ You need: **AWS CLI** (logged in, Chapter 07), **Terraform**, **kubectl**, **Hel
 bash chapter-10-kubernetes/scripts/check-tools.sh
 ```
 
+**Your AWS login needs `AdministratorAccess`**: use the `zero2ai-admin` user from
+[Chapter 07's account setup](../chapter-07-terraform/stage-3-ship/aws/ACCOUNT_SETUP.md). An older
+IAM user with hand-picked policies usually lacks a few of the permissions the platform needs. Check
+yours (free, about 10 seconds, changes nothing):
+
+```bash
+bash chapter-10-kubernetes/scripts/check-aws-permissions.sh dev     # or: make check-aws
+```
+
+**You should see:** `[OK] Your AWS login may do everything the dev platform needs`. If it lists
+missing permissions instead, it also writes them as a ready-to-attach policy in
+`.zero2ai/dev/missing-aws-permissions.json` and prints the two commands to attach it.
+
 > **Windows:** run every script in **Git Bash**. **Apple Silicon Mac:** nothing special — the
 > scripts build images for `linux/amd64`, which is what the EKS nodes run.
 
@@ -107,6 +121,8 @@ bash chapter-10-kubernetes/scripts/platform-up.sh dev
 
 It runs, in order:
 
+0. Checks your **AWS permissions** (`check-aws-permissions.sh`, from Step 1). If one is missing, it
+   stops here, before anything is built or billed.
 1. Checks Chapter 10's **state backend** (`terraform/backend`) exists, and creates it the first time
    (bucket `zero2ai-eks-tfstate-<account>`, lock table `zero2ai-eks-terraform-locks`).
 2. `terraform apply` in `chapter-10-kubernetes/terraform/eks` with `environments/dev.tfvars`
@@ -222,6 +238,15 @@ waits until AWS confirms it's gone), then the cluster and network. The tiny stat
 
 ## If something breaks
 
+- **`AWS permissions missing; nothing was built`** → Your login can't do everything the platform
+  needs. Use `zero2ai-admin` (Chapter 07), or attach the policy the check wrote to
+  `.zero2ai/<env>/missing-aws-permissions.json` (it prints the commands). If AWS answers
+  `LimitExceeded`, the user already has the maximum of 10 managed policies or 2,048 bytes of inline policy:
+  attach the policy to one of the user's groups instead (`aws iam attach-group-policy`).
+- **`AccessDeniedException ... is not authorized to perform: <action>`** during `terraform apply`
+  → Same cause, found the slow way. Run `check-aws-permissions.sh <env>`, fix what it lists, and
+  re-run `platform-up.sh`; Terraform continues from where it stopped. (The check is skipped if your
+  login may not use the IAM policy simulator; `SKIP_AWS_PERMISSION_CHECK=1` skips it on purpose.)
 - **`Cluster zero2ai-eks-dev not found`** → Run `platform-up.sh dev` first, or set the same `ENV`
   you built.
 - **`No image recorded for 'fraud-api'`** → Run `make build` in that chapter first.

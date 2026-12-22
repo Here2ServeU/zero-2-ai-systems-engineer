@@ -1,7 +1,7 @@
 # Chapter 10: the Apartment Building (Kubernetes)
 #   make cluster / local (or local-up) / local-test / heal / local-down     Stage 1  free
 #   make check / local-helm / local-helm-down                 Stage 2  free
-#   make platform-up / build / ship / test                    Stage 3  costs money while it runs
+#   make check-aws / platform-up / build / ship / test        Stage 3  costs money while it runs
 #   make harden / harden-policy / test4                       Stage 4  costs money while it runs
 #   make down / platform-down                                 Always finish with these
 
@@ -25,7 +25,7 @@ GITHUB_REPOSITORY ?= $(shell git config --get remote.origin.url | sed -E 's#^(gi
 export ENV
 
 .PHONY: help tools cluster local local-up local-test heal local-down check local-helm local-helm-down \
-        platform-up platform-down build ship test harden harden-policy test4 down urls
+        check-aws platform-up platform-down build ship test harden harden-policy test4 down urls
 
 help: ## List the commands (README.md shows the commands behind each one)
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -84,6 +84,9 @@ local-helm-down: ## Stage 2: remove the local Helm release
 	helm uninstall fraud-api --wait || true
 
 # ---------------------------------------------------------------- Stage 3
+check-aws: ## Stage 3 (AWS): check your AWS login may build the platform (free, changes nothing)
+	bash $(ROOT)/scripts/check-aws-permissions.sh $(ENV)
+
 platform-up: ## Stage 3 (AWS): build the shared EKS platform (~20 min*, see PLATFORM.md)
 	bash $(ROOT)/scripts/platform-up.sh $(ENV)
 
