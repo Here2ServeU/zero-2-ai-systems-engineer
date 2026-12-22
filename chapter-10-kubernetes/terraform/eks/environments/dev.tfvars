@@ -1,6 +1,7 @@
 # Dev: learn and break things. Cheapest setup that still runs every chapter.
 #   - nodes in PUBLIC subnets (no NAT gateway, saves ~$32/month)
 #   - 2 x t3.medium on SPOT (cheapest; nodes may be replaced, Kubernetes copes)
+#     On AWS's Free plan, platform-up.sh swaps in free-plan.tfvars (m7i-flex.large).
 #   - no control-plane logs, no KMS
 environment = "dev"
 vpc_cidr    = "10.40.0.0/16"

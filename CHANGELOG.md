@@ -6,6 +6,15 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 ## [Unreleased]
 
 ### Fixed (Chapter 10 platform)
+- The platform now builds on AWS's **Free plan**. That plan only launches Free Tier instance types, so the
+  dev node group (t3.medium Spot) failed about 15 minutes into `terraform apply` with
+  `AsgInstanceLaunchFailures ... The specified instance type is not eligible for Free Tier`.
+  `platform-up.sh` now asks AWS which plan the account is on (`aws freetier get-account-plan-state`). On
+  the Free plan it adds `terraform/eks/environments/free-plan.tfvars` (2 × m7i-flex.large On-Demand,
+  paid from credits). `check-aws-permissions.sh` says which plan it found, and on the Free plan checks
+  that the node type is Free Tier eligible in your region before anything is built. Paid-plan accounts
+  are unchanged. If you hit the error: `git pull`, then re-run `platform-up.sh`; Terraform replaces only
+  the failed node group.
 - `platform-up.sh` first checks that your AWS login has every permission the platform needs
   (`scripts/check-aws-permissions.sh`, also `make check-aws`). The check uses the IAM policy simulator, so
   it is free and changes nothing. A missing permission now stops the script in about 10 seconds, before

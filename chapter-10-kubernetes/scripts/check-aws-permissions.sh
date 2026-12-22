@@ -43,8 +43,8 @@ case "$(aws_account_plan)" in
           --query 'InstanceTypes[].InstanceType' --output text 2>/dev/null | tr '\t' ' ')
         die "Your AWS account is on the Free plan, and $node_type is not Free Tier eligible in $AWS_REGION.
   Free Tier types here: ${eligible:-none found}
-  Put one with at least 4 GiB of memory in $FREE_TFVARS
-  (c7i-flex.large or m7i-flex.large), or use the course's region: export AWS_REGION=us-east-1
+  Put one with at least 4 GiB of memory (c7i-flex.large or m7i-flex.large) in
+  $FREE_TFVARS
   Nothing was built."
       fi
       ok "AWS Free plan: the nodes will be $node_type On-Demand (Free Tier eligible), paid from your credits"

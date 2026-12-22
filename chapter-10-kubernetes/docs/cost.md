@@ -9,6 +9,7 @@
 | 3 Ship (AWS dev) | EKS control plane + 2 × t3.medium Spot + platform ALB | ~$0.16/hour → a 3-hour session ≈ $0.50 |
 | 4 Harden (AWS dev) | Same, plus HPA copies and Kyverno | ~$0.17/hour |
 | Forgotten for a month (dev) | Everything above | ~$120 |
+| AWS **Free plan** (any env) | Nodes are 2 × m7i-flex.large On-Demand instead (Free plan only launches Free Tier types) | ~$0.32/hour from your credits → a 3-hour session ≈ $1 |
 | Forgotten for a month (prod) | 3 × t3.large On-Demand, NAT, KMS, logs | ~$300+ |
 
 Breakdown (per hour*): EKS control plane $0.10 · t3.medium Spot ~$0.013 each · ALB ~$0.0225 + LCUs

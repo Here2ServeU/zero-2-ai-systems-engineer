@@ -32,7 +32,8 @@ words nearby, or type the service name into the search bar at the top of the con
 3. Create a **root user password**: long (12+ characters) and used nowhere else. Save it in a
    password manager.
 4. **Choose a plan**: pick the **Free plan**. It doesn't charge your card; it uses your free
-   credits and blocks some expensive services.
+   credits and blocks some expensive services. It also only launches *Free Tier* server sizes;
+   the course's scripts pick those for you (Chapter 10 checks this before it builds anything).
 5. **Contact information**: choose **Personal**, fill in the owner's details, accept the
    agreement.
 6. **Billing information**: enter the card. Your bank may ask you to approve a small check charge.

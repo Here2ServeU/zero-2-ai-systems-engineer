@@ -15,6 +15,7 @@
 > |---|---|---|
 > | EKS control plane | $0.10/hour (~$73/month) | One per environment |
 > | 2 × t3.medium nodes (dev, Spot) | ~$0.03/hour | prod uses 3 × t3.large On-Demand |
+> | 2 × m7i-flex.large nodes (AWS **Free plan**, any env) | ~$0.19/hour | Paid from your credits; see below |
 > | Platform ALB (shared by Grafana + every chapter's app) | ~$0.025/hour | One per environment, while the platform exists |
 > | NAT gateway (qa/prod only) | ~$0.045/hour | dev has none |
 >
@@ -89,6 +90,11 @@ chapter-NN-*/   (Chapters 11-18)
 | Prometheus | 2 days, no disk | 3 days | 15 days on a 20 GB disk |
 | Load balancer controller / Alertmanager | 1 copy | 1 copy | 2 copies |
 
+> **On AWS's Free plan** (Chapter 07 picks it), AWS only launches *Free Tier* instance types, and
+> t3.medium isn't one. `platform-up.sh` asks AWS which plan your account is on. On the Free plan it
+> adds `environments/free-plan.tfvars`, so the nodes are **m7i-flex.large On-Demand** (2 vCPU,
+> 8 GiB) in every environment, paid from your credits. You don't do anything.
+
 ## Step 1 — Tools (once)
 
 You need: **AWS CLI** (logged in, Chapter 07), **Terraform**, **kubectl**, **Helm 3**, **Docker**,
@@ -123,7 +129,8 @@ bash chapter-10-kubernetes/scripts/platform-up.sh dev
 It runs, in order:
 
 0. Checks your **AWS permissions** (`check-aws-permissions.sh`, from Step 1). If one is missing, it
-   stops here, before anything is built or billed.
+   stops here, before anything is built or billed. It also asks AWS whether your account is on the
+   **Free** or **Paid** plan, and says which nodes you'll get.
 1. Checks Chapter 10's **state backend** (`terraform/backend`) exists, and creates it the first time
    (bucket `zero2ai-eks-tfstate-<account>`, lock table `zero2ai-eks-terraform-locks`).
 2. `terraform apply` in `chapter-10-kubernetes/terraform/eks` with `environments/dev.tfvars`
@@ -318,6 +325,13 @@ Terraform notices what the script deleted the next time it runs, and builds new 
   → Same cause, found the slow way. Run `check-aws-permissions.sh <env>`, fix what it lists, and
   re-run `platform-up.sh`; Terraform continues from where it stopped. (The check is skipped if your
   login may not use the IAM policy simulator; `SKIP_AWS_PERMISSION_CHECK=1` skips it on purpose.)
+- **`AsgInstanceLaunchFailures ... The specified instance type is not eligible for Free Tier`**
+  (node group `CREATE_FAILED`, about 15 minutes in) → Your account is on AWS's Free plan, and the
+  nodes were built without `free-plan.tfvars`. Get the latest course files (`git pull`), then re-run
+  `platform-up.sh dev`. It should print `[OK] AWS Free plan: the nodes will be m7i-flex.large`.
+  Terraform replaces the failed node group and keeps everything else. If it prints "Couldn't tell
+  whether your AWS account is on the Free or Paid plan" instead, your AWS CLI is older than 2.32:
+  update it (Chapter 07, Part E1), or run `export AWS_ACCOUNT_PLAN=FREE` and re-run.
 - **`Cluster zero2ai-eks-dev not found`** → Run `platform-up.sh dev` first, or set the same `ENV`
   you built.
 - **`No image recorded for 'fraud-api'`** → Run `make build` in that chapter first.
