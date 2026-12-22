@@ -11,22 +11,64 @@
 # (chapter-07-terraform/stage-3-ship/aws/ACCOUNT_SETUP.md), always passes.
 # Reusing an older IAM user with hand-picked policies is what usually fails.
 #
-# platform-up.sh runs this first. To skip it (for example, your policies use
-# conditions the simulator can't see):  export SKIP_AWS_PERMISSION_CHECK=1
+# It also checks your account's plan. AWS's Free plan (Chapter 07) only
+# launches Free Tier instance types, so platform-up.sh then uses
+# terraform/eks/environments/free-plan.tfvars for the nodes; this makes sure
+# that instance type is Free Tier eligible in your region.
+#
+# platform-up.sh runs this first. To skip the permission part (for example, your
+# policies use conditions the simulator can't see): export SKIP_AWS_PERMISSION_CHECK=1
 set -euo pipefail
 ENV="${1:-${ENV:-dev}}"; export ENV
 source "$(dirname "$0")/lib.sh"
 require_tools aws
 
+say "Checking your AWS account and permissions for the $ENV platform (asks AWS, changes nothing)"
+
+caller=$(aws sts get-caller-identity --query Arn --output text 2>/dev/null) \
+  || die "Not logged in to AWS. Log in first: aws login --profile zero2ai   (Chapter 07, ACCOUNT_SETUP.md)"
+
+# Free or Paid plan? -----------------------------------------------------------
+FREE_TFVARS="$TF_DIR/eks/environments/free-plan.tfvars"
+case "$(aws_account_plan)" in
+  FREE)
+    node_type=$(sed -n 's/^node_instance_types *= *\["\([^"]*\)".*/\1/p' "$FREE_TFVARS")
+    [ -n "$node_type" ] || die "Couldn't read node_instance_types from $FREE_TFVARS"
+    if out=$(aws ec2 describe-instance-types --region "$AWS_REGION" --instance-types "$node_type" \
+          --filters Name=free-tier-eligible,Values=true \
+          --query 'InstanceTypes[].InstanceType' --output text 2>&1); then
+      if [ "$out" != "$node_type" ]; then
+        eligible=$(aws ec2 describe-instance-types --region "$AWS_REGION" \
+          --filters Name=free-tier-eligible,Values=true \
+          --query 'InstanceTypes[].InstanceType' --output text 2>/dev/null | tr '\t' ' ')
+        die "Your AWS account is on the Free plan, and $node_type is not Free Tier eligible in $AWS_REGION.
+  Free Tier types here: ${eligible:-none found}
+  Put one with at least 4 GiB of memory in $FREE_TFVARS
+  (c7i-flex.large or m7i-flex.large), or use the course's region: export AWS_REGION=us-east-1
+  Nothing was built."
+      fi
+      ok "AWS Free plan: the nodes will be $node_type On-Demand (Free Tier eligible), paid from your credits"
+    else
+      case "$out" in
+        *InvalidInstanceType*)
+          die "Your AWS account is on the Free plan, and $node_type isn't offered in $AWS_REGION.
+  Use the course's region (export AWS_REGION=us-east-1) or change $FREE_TFVARS. Nothing was built." ;;
+        *) warn "Couldn't check that $node_type is Free Tier eligible in $AWS_REGION, so that check is skipped: $out" ;;
+      esac
+    fi ;;
+  PAID)
+    ok "AWS Paid plan: the nodes use environments/$ENV.tfvars" ;;
+  *)
+    warn "Couldn't tell whether your AWS account is on the Free or Paid plan. Fine if it was opened before 15 July 2025."
+    warn "Opened later? Update the AWS CLI to 2.32+ (Chapter 07, Part E1), or say which plan: export AWS_ACCOUNT_PLAN=FREE"
+    warn "Otherwise, on the Free plan, the node group fails 15 minutes in with 'not eligible for Free Tier'." ;;
+esac
+
+# Permissions --------------------------------------------------------------------
 if [ -n "${SKIP_AWS_PERMISSION_CHECK:-}" ]; then
   warn "Skipping the AWS permission check (SKIP_AWS_PERMISSION_CHECK is set)."
   exit 0
 fi
-
-say "Checking your AWS permissions for the $ENV platform (asks AWS, changes nothing)"
-
-caller=$(aws sts get-caller-identity --query Arn --output text 2>/dev/null) \
-  || die "Not logged in to AWS. Log in first: aws login --profile zero2ai   (Chapter 07, ACCOUNT_SETUP.md)"
 
 # An ARN is  arn:<partition>:<service>:<region>:<account>:<resource>
 IFS=: read -r _ P _ _ A _ <<EOF
