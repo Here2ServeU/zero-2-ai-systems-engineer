@@ -53,6 +53,20 @@ aws_account_id() {
   aws sts get-caller-identity --query Account --output text
 }
 
+# Prints FREE or PAID: your AWS account plan (Chapter 07 picks the Free plan).
+# The Free plan only launches Free Tier instance types, so platform-up.sh adds
+# terraform/eks/environments/free-plan.tfvars for it. Prints nothing if AWS
+# can't tell (AWS CLI older than 2.32, or an account made before July 2025,
+# which has no plan). Set AWS_ACCOUNT_PLAN=FREE or PAID to skip asking.
+aws_account_plan() {
+  if [ -n "${AWS_ACCOUNT_PLAN:-}" ]; then echo "$AWS_ACCOUNT_PLAN" | tr '[:lower:]' '[:upper:]'; return; fi
+  local plan
+  # The Free Tier API only lives in us-east-1, whatever AWS_REGION is.
+  plan=$(aws freetier get-account-plan-state --region us-east-1 \
+           --query accountPlanType --output text 2>/dev/null) || plan=""
+  case "$plan" in FREE|PAID) echo "$plan" ;; esac
+}
+
 ecr_registry() {
   echo "$(aws_account_id).dkr.ecr.${AWS_REGION}.amazonaws.com"
 }

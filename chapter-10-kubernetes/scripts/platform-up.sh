@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # platform-up.sh <env>: build the whole cloud platform for one environment.
 #   0. checks your AWS login may do everything below (check-aws-permissions.sh,
-#      ~10 seconds), so a missing permission stops it BEFORE anything is built
+#      ~10 seconds), so a missing permission stops it BEFORE anything is built.
+#      On AWS's Free plan it also adds environments/free-plan.tfvars, because the
+#      Free plan only launches Free Tier instance types (no t3.medium).
 #   1. checks Chapter 10's state backend exists (terraform/backend; created if not)
 #   2. terraform apply  chapter-10-kubernetes/terraform/eks         (network, cluster, ECR, IAM)
 #   3. terraform apply  chapter-10-kubernetes/terraform/eks-addons  (Helm: LB controller, monitoring, ...
@@ -13,7 +15,12 @@ ENV="${1:-${ENV:-dev}}"; export ENV
 source "$(dirname "$0")/lib.sh"
 require_tools aws terraform kubectl helm
 
-# Stop now, not 15 minutes into terraform apply, if your login lacks a permission.
+# Free or Paid plan? Asked once here; the check below reuses the answer.
+PLAN=$(aws_account_plan)
+[ -z "$PLAN" ] || export AWS_ACCOUNT_PLAN="$PLAN"
+
+# Stop now, not 15 minutes into terraform apply, if your login lacks a permission
+# or the nodes can't launch on your account's plan.
 bash "$SCRIPTS_DIR/check-aws-permissions.sh" "$ENV"
 
 BACKEND="$TF_DIR/backend"
@@ -43,8 +50,12 @@ for stack in eks eks-addons; do
   terraform -chdir="$TF_DIR/$stack" init -input=false -reconfigure \
     -backend-config="environments/$ENV.tfbackend" \
     -backend-config="bucket=$BUCKET"
+  var_files=(-var-file="environments/$ENV.tfvars")
+  if [ "$stack" = eks ] && [ "$PLAN" = FREE ]; then
+    var_files+=(-var-file="environments/free-plan.tfvars")   # later file wins
+  fi
   terraform -chdir="$TF_DIR/$stack" apply -input=false \
-    -var-file="environments/$ENV.tfvars" ${AUTO_APPROVE:+-auto-approve}
+    "${var_files[@]}" ${AUTO_APPROVE:+-auto-approve}
 done
 
 use_cluster
