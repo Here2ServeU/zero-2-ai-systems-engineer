@@ -390,6 +390,7 @@ make down CLOUD=gcp
 |---|---|
 | `FAIL: .../health did not answer in 600s` | **Target groups → Targets**: if *unhealthy*, read the bootstrap log through Session Manager ([runbook](docs/runbook.md)). |
 | `make chaos` shows a few failures | One or two can happen while the ALB notices (health check every 15s). More than that: check both targets were *healthy* before you started. |
+| `VpcLimitExceeded: The maximum number of VPCs has been reached` | AWS allows 5 VPCs per region, and leftovers from earlier runs count. Delete them with `chapter-10-kubernetes/scripts/delete-vpc.sh`: [Clean up a leftover VPC](../chapter-10-kubernetes/PLATFORM.md#clean-up-a-leftover-vpc). |
 
 ### REMEMBER IT
 
@@ -475,6 +476,7 @@ make down CLOUD=aws ENV=dev
 |---|---|
 | `DeletionProtection is enabled` on destroy | Use `make down ENV=prod`: it switches protection off first. |
 | Prod servers never get healthy | Private servers need the NAT to download the app. Check `nat_gateway_count` is above 0 and **VPC → NAT gateways** shows *Available*. |
+| `make down` ends with `DependencyViolation` on the VPC or a subnet | The load balancer or NAT gateway was still shutting down. Run `make down` again. Still there? Delete it with `chapter-10-kubernetes/scripts/delete-vpc.sh`: [Clean up a leftover VPC](../chapter-10-kubernetes/PLATFORM.md#clean-up-a-leftover-vpc). |
 
 ### REMEMBER IT
 

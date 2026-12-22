@@ -380,6 +380,7 @@ make down CLOUD=gcp
 |---|---|
 | `Cluster zero2ai-eks-dev not found` | `make platform-up` first, with the same `ENV`. |
 | `No image recorded for 'fraud-api'` | `make build` first. |
+| `VpcLimitExceeded: The maximum number of VPCs has been reached` | Old VPCs (Chapter 08, earlier platforms) use up the region's 5. Delete the leftovers with `scripts/delete-vpc.sh`: [Clean up a leftover VPC](PLATFORM.md#clean-up-a-leftover-vpc). |
 
 ### REMEMBER IT
 
@@ -478,6 +479,7 @@ make platform-down     # destroys the cluster, nodes, load balancer and network
 |---|---|
 | `... denied the request: ... image signature` | The policy works. Use `SIGNED_IMAGE` from Chapter 09's release; see the [runbook](docs/runbook.md). |
 | HPA shows `<unknown>/70%` | metrics-server needs a minute after pods start (`kubectl top pods -n zero2ai`). |
+| `make platform-down` ends with `DependencyViolation` on the VPC | A load balancer was still shutting down. Run `make platform-down` again. Still there? Delete it with `scripts/delete-vpc.sh`: [Clean up a leftover VPC](PLATFORM.md#clean-up-a-leftover-vpc). |
 
 ### REMEMBER IT
 

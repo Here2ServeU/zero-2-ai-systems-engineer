@@ -63,6 +63,7 @@ chapter-10-kubernetes/
 ├── helm/zero2ai-app/    # ONE chart every chapter installs with its own values
 ├── scripts/
 │   ├── platform-up.sh / platform-down.sh   # build / destroy the whole platform
+│   ├── delete-vpc.sh                       # last resort: delete a leftover VPC and everything in it
 │   ├── urls.sh / status.sh                 # every ALB address / what's running
 │   ├── check-tools.sh / check-aws-permissions.sh   # tools installed? AWS login allowed?
 │   ├── put-llm-secret.sh / validate-chart.sh
@@ -236,6 +237,76 @@ bash chapter-10-kubernetes/scripts/platform-down.sh dev
 It removes every app first, then destroys the add-ons (which deletes the platform ALB; the script
 waits until AWS confirms it's gone), then the cluster and network. The tiny state backend stays for next time.
 
+## Clean up a leftover VPC
+
+AWS allows **5 VPCs per region**, and the default VPC counts as one. Chapter 08 builds a VPC for each
+environment, and so does this platform. A VPC left behind by an interrupted or failed destroy
+still counts, so sooner or later `terraform apply` stops with:
+
+```text
+Error: creating EC2 VPC: ... VpcLimitExceeded: The maximum number of VPCs has been reached.
+```
+
+And you can't delete a VPC while anything is still inside it. The console and `terraform destroy`
+say:
+
+```text
+DependencyViolation: The vpc 'vpc-0abc123def4567890' has dependencies and cannot be deleted.
+```
+
+**1. Try the normal way first.** It deletes everything Terraform built, in the right order: `make down`
+in the chapter that built the VPC, or `bash chapter-10-kubernetes/scripts/platform-down.sh <env>`
+for this platform. Run it twice if the first run fails; a load balancer can take a few minutes to let go.
+
+**2. Find the leftovers.** List every VPC in the course region:
+
+```bash
+aws ec2 describe-vpcs --region us-east-1 \
+  --query 'Vpcs[].[VpcId,IsDefault,CidrBlock,Tags[?Key==`Name`]|[0].Value]' --output table
+```
+
+The course's VPCs are named `zero2ai-ch08-<env>-vpc` (Chapter 08) and `zero2ai-eks-<env>-vpc` (this
+platform). **Never delete** the VPC whose `IsDefault` is `True` (Chapter 07 uses it). Leave alone any
+VPC you don't recognise, too: if the account is shared, it may be someone else's.
+
+**3. If it's a platform VPC, delete what's inside it with its own command first.** The script below
+refuses to start while the VPC still holds an EKS cluster (its node group would start new servers as
+fast as the script stops them) or a database (the script never deletes data):
+
+| Still in the VPC | Delete it with |
+|---|---|
+| EKS cluster `zero2ai-eks-<env>` | `bash chapter-10-kubernetes/scripts/platform-down.sh <env>` |
+| RDS database (Chapter 13, Stage 4) | `make down-db` in `chapter-13-retraining` |
+| ElastiCache / Valkey (Chapter 18, Stage 4) | `make down-redis` in `chapter-18-prodllm` |
+
+**4. Delete the VPC and everything in it** with
+[`scripts/delete-vpc.sh`](scripts/delete-vpc.sh). Run it from the top of the repo (Git Bash on Windows):
+
+```bash
+AWS_REGION=us-east-1 VPC=vpc-0abc123def4567890 bash chapter-10-kubernetes/scripts/delete-vpc.sh
+```
+
+First it checks, and stops without deleting anything, if the VPC isn't in that region, is the
+default VPC, or still holds something from step 3. Then it shows the VPC's name and range and asks
+you to type its ID again. After that it deletes, in this order: Auto Scaling groups (Chapter 08's
+servers; otherwise they replace every server it stops), servers, load balancers, NAT gateways and
+their Elastic IPs (both cost money), VPC endpoints. Then it waits 2 minutes and deletes the network
+interfaces nothing uses any more. After that come the internet gateway, subnets, route tables,
+network ACLs, security groups, and last the VPC itself.
+
+**You should see:** `Deleted vpc-0abc123def4567890` after about 3–5 minutes (longer with Auto Scaling
+groups). Run step 2 again: the VPC is gone from the list.
+
+If it says `Couldn't check for ...`, your login may not look at that service: check that service's
+console page for anything in the VPC before you type the ID.
+
+If it ends with `Something is still in vpc-...` instead, it prints a table of what's still connected
+to the VPC. The **Description** column names the owner (for example a load balancer or a database).
+Something may simply have been shutting down: wait a few minutes and run the same command again; it
+only deletes what's left. If the same items stay, delete them in the console, then run it again.
+
+Terraform notices what the script deleted the next time it runs, and builds new ones. Nothing else to fix.
+
 ## If something breaks
 
 - **`AWS permissions missing; nothing was built`** → Your login can't do everything the platform
@@ -263,6 +334,11 @@ waits until AWS confirms it's gone), then the cluster and network. The tiny stat
   or IAM permission; both come from Terraform, so re-run `platform-up.sh`.
 - **`terraform destroy` hangs on the VPC or subnets** → A load balancer still exists. Run
   `platform-down.sh` (it deletes apps first), or delete `k8s-*` load balancers in the EC2 console.
+  Still stuck, or it ends with `DependencyViolation`? Use `delete-vpc.sh`: see
+  [Clean up a leftover VPC](#clean-up-a-leftover-vpc).
+- **`VpcLimitExceeded: The maximum number of VPCs has been reached`** → Old VPCs (from Chapter 08 or
+  earlier platforms) use up the region's 5. Delete the leftovers:
+  [Clean up a leftover VPC](#clean-up-a-leftover-vpc).
 - **`Error: Kubernetes cluster unreachable` in eks-addons** → Your AWS login expired or kubectl
   isn't configured. `aws sts get-caller-identity`, then re-run.
 

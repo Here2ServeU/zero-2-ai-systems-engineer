@@ -5,6 +5,24 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 
 ## [Unreleased]
 
+### Fixed (Chapter 10 platform)
+- `platform-up.sh` first checks that your AWS login has every permission the platform needs
+  (`scripts/check-aws-permissions.sh`, also `make check-aws`). The check uses the IAM policy simulator, so
+  it is free and changes nothing. A missing permission now stops the script in about 10 seconds, before
+  anything is built, instead of 15 minutes into `terraform apply` with paid resources running. It lists
+  what's missing and writes a ready-to-attach policy to `.zero2ai/<env>/missing-aws-permissions.json`.
+  Found with an IAM user that could create the LLM secret but not tag it (`secretsmanager:TagResource`).
+- `scripts/delete-vpc.sh` deletes a leftover VPC and everything in it, for `VpcLimitExceeded` (5 VPCs
+  per region) and for a destroy that ends in `DependencyViolation`. Before it deletes anything, it
+  refuses the default VPC, a VPC that isn't in `AWS_REGION`, and a VPC that still holds an EKS cluster,
+  an RDS database or ElastiCache. It deletes Auto Scaling groups first, so their servers aren't
+  replaced, and network interfaces nothing uses. If the VPC still won't go, it lists what's left.
+  PLATFORM.md explains it step by step under "Clean up a leftover VPC", and the Stuck? tables in
+  Chapters 08 and 10 link there.
+- `modules/pod-identity-role`: a new `attach_inline_policy` flag decides whether to create the inline policy.
+  Before, the module decided by checking `inline_policy_json`, which failed with `Invalid count argument`
+  when the policy contained an ARN that isn't known until apply (the MLflow bucket).
+
 ### Fixed (CI)
 - Chapter 09-18 images install Debian's security updates at build time, and CI never reuses a cached
   runtime stage. Fixes the grype failures on CVE-2026-150246 (`passwd`, `login.defs`).
