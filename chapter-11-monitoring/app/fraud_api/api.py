@@ -81,6 +81,10 @@ def create_app(settings: Settings | None = None) -> Flask:
     app.config["SETTINGS"] = settings
     app.config["TRACING"] = enable_tracing(app)
     metrics.MODEL_INFO.labels(model_version=MODEL_VERSION, app_version=settings.app_version).set(1)
+    # Start these counters at 0. Prometheus's increase() can't see the jump from "no series"
+    # to 1, so without this the first errors of a new version would go unnoticed.
+    for status in ("200", "500"):
+        metrics.HTTP_REQUESTS.labels("POST", "/predict", status)
 
     @app.before_request
     def _start() -> None:

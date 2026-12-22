@@ -93,8 +93,6 @@ jobs:
       - name: "Ch 14: a good release is promoted, a bad one rolled back at 10%"
         if: matrix.chapter == 'chapter-14-deployment'
         working-directory: chapter-14-deployment
-        env:
-          STEP_SECONDS: "30"
         run: |
           set -euo pipefail
           make local
