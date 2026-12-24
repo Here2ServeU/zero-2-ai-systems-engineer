@@ -8,7 +8,7 @@ This is the loop Argo Rollouts runs for you in Stage 4, written out in ~100
 lines so you can read every decision. Settings (environment variables):
 
   PROMETHEUS_URL   http://localhost:9090
-  STEP_SECONDS     45 (wait at each step)
+  STEP_SECONDS     60 (wait at each step; keep it at least as long as the 60 s we measure)
   ROUTER_CONF      ../stage-1-local/router/nginx.conf
   RELOAD_CMD       command that makes nginx re-read its config
   GREEN_URL        http://localhost:8002 (blue/green: talk to green directly)
@@ -35,6 +35,9 @@ from .analysis import FAIL, INCONCLUSIVE, Thresholds, judge
 CANARY_STEPS = (10, 25, 50)
 EXIT_PROMOTED, EXIT_ROLLED_BACK, EXIT_PAUSED = 0, 1, 3
 MAX_INCONCLUSIVE = 2
+# How far back each check looks. Waiting at least this long at every step means a check
+# only counts customers served at that step, never the release before it.
+WINDOW_SECONDS = 60
 
 
 @dataclass
@@ -45,7 +48,7 @@ class Kitchen:
     measure: Callable[[], prom.Measurement]
     wait: Callable[[float], None] = time.sleep
     smoke: Callable[[], bool] = lambda: True
-    step_seconds: float = 45
+    step_seconds: float = WINDOW_SECONDS
     thresholds: Thresholds = field(default_factory=Thresholds)
     log: Callable[[str], None] = print
 
@@ -131,9 +134,9 @@ def _laptop_kitchen() -> Kitchen:
 
     return Kitchen(
         set_weight=set_weight,
-        measure=lambda: prom.measure(prom_url, 'role="canary"', window="1m"),
+        measure=lambda: prom.measure(prom_url, 'role="canary"', window=f"{WINDOW_SECONDS}s"),
         smoke=smoke,
-        step_seconds=float(os.environ.get("STEP_SECONDS", "45")),
+        step_seconds=float(os.environ.get("STEP_SECONDS", WINDOW_SECONDS)),
     )
 
 

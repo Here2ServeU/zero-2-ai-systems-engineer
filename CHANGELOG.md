@@ -45,6 +45,9 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
   when the policy contained an ARN that isn't known until apply (the MLflow bucket).
 
 ### Fixed (CI)
+- Chapter 14 Stage 1: `make bad` could pass the 10% check and only roll back at 25%. Each step now waits
+  60 s, as long as the check looks back, so traffic from the previous release is never counted (CI waited
+  30 s). Chapter 11's API also starts its `/predict` 500 counter at 0, so Prometheus sees the first errors.
 - Chapter 09-18 images install Debian's security updates at build time, and CI never reuses a cached
   runtime stage. Fixes the grype failures on CVE-2026-150246 (`passwd`, `login.defs`).
 - Chapter 13 Stage 1: the PostgreSQL volume is mounted at `/var/lib/postgresql`, as version 18+

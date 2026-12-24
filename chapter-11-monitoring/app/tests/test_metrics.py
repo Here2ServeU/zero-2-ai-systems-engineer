@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import pytest
 from prometheus_client import REGISTRY
 
@@ -46,6 +49,18 @@ def test_bad_requests_are_counted_separately(client):
     before = value("http_requests_total", method="POST", route="/predict", status="422")
     client.post("/predict", json={"amount": 1.0})
     assert value("http_requests_total", method="POST", route="/predict", status="422") == before + 1
+
+
+def test_error_counter_exists_before_the_first_error():
+    # A fresh process, so no other test has already created the series.
+    code = (
+        "from fraud_api import create_app\n"
+        "from prometheus_client import REGISTRY\n"
+        "create_app()\n"
+        "labels = {'method': 'POST', 'route': '/predict', 'status': '500'}\n"
+        "assert REGISTRY.get_sample_value('http_requests_total', labels) == 0.0\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)  # noqa: S603
 
 
 def test_latency_histogram_has_the_slo_bucket(client):

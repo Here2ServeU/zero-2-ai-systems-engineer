@@ -77,6 +77,16 @@ def test_bluegreen_green_that_fails_its_own_test_never_gets_customers():
     assert (code, weights, summary["failed_at"]) == (conductor.EXIT_ROLLED_BACK, [0], "preview")
 
 
+def test_each_step_waits_at_least_as_long_as_it_measures(monkeypatch):
+    monkeypatch.delenv("STEP_SECONDS", raising=False)
+    asked = {}
+    monkeypatch.setattr(conductor.prom, "measure", lambda *_a, **kw: asked.update(kw))
+    k = conductor._laptop_kitchen()
+    k.measure()
+    assert asked["window"] == f"{conductor.WINDOW_SECONDS}s"
+    assert k.step_seconds >= conductor.WINDOW_SECONDS
+
+
 def test_main_reset_writes_an_all_stable_config(tmp_path, monkeypatch, capsys):
     conf = tmp_path / "nginx.conf"
     monkeypatch.setenv("ROUTER_CONF", str(conf))
