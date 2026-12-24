@@ -81,20 +81,53 @@ you'll see `generate_data.py`, `train_with_tracking.py`, `register_best_model.py
 
 ### Step 2 — Make a clean toolbox just for this project
 
-```bash
-python3 -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
+**Windows (PowerShell, the VS Code terminal)**, one line at a time:
+
+```powershell
+py -3.13 -m venv venv
+.\venv\Scripts\Activate.ps1
+python ../chapter-01-setup/check_setup.py
 ```
 
-**What you should see:** your prompt now starts with `(venv)`.
+**Windows (Git Bash)**: if your prompt ends in `$`, use these instead:
+
+```bash
+py -3.13 -m venv venv
+source venv/Scripts/activate
+python ../chapter-01-setup/check_setup.py
+```
+
+> With `(venv)` on, start scripts with **`python`**, not `py`. `py` can pick a different Python that
+> doesn't have your helpers.
+
+**Mac / Linux:**
+
+```bash
+python3.13 -m venv venv
+source venv/bin/activate
+python ../chapter-01-setup/check_setup.py
+```
+
+**What you should see:** your prompt now starts with `(venv)`, and the check ends with `READY`. If you
+see `NOT READY` or a red error, stop and use the [Windows install help](../chapter-01-setup/README.md#windows-install-help) before installing.
 
 ### Step 3 — Install the helpers (now including MLflow)
 
 ```bash
-pip install "mlflow>=3,<3.10" scikit-learn pandas numpy
+python -m pip install "mlflow>=3,<3.10" scikit-learn pandas numpy
 ```
 
 **What you should see:** lots of lines, ending in `Successfully installed mlflow... scikit-learn... pandas... numpy...`.
 The new one this time is **MLflow** — our self-writing notebook.
+
+**Check it worked** before you go on:
+
+```bash
+python -c "import mlflow, pandas, sklearn; print('Helpers ready')"
+```
+
+**What you should see:** `Helpers ready` (the first time can take a little while). If you see
+`No module named ...`, the install didn't finish: scroll up to its first red error.
 
 ### Step 4 — Make your practice data
 
@@ -246,8 +279,15 @@ Registered version: 1
 
 - **`No such file or directory: ... data/transactions.csv`** → You haven't made the data yet.
   Run Step 4 (`python src/generate_data.py`) first.
-- **`No module named mlflow`** → Your toolbox isn't on, or MLflow isn't installed. Confirm your
-  prompt shows `(venv)`, then redo Step 3 and Step 4.
+- **`Encountered error while generating package metadata` (pandas)** → Your Python is too new, too
+  old, 32-bit or ARM, so nothing was installed. See the [Windows install help](../chapter-01-setup/README.md#windows-install-help).
+- **`No module named pandas`** → The install in Step 3 failed or the toolbox is off. Scroll up to the
+  first red error, fix that, then redo Step 3.
+- **`No module named mlflow`** → The Python you ran doesn't have MLflow. Check these in order:
+  1. Does your prompt show `(venv)`? If not, turn the toolbox on (Step 2).
+  2. Did you type `py src/...`? Type `python src/...` instead.
+  3. Still failing? Redo Step 3 in this chapter's toolbox. Each chapter has its own toolbox, so
+     installing helpers in Chapter 02 or 03 doesn't install MLflow here.
 - **`mlflow: command not found`** → Same fix: make sure `(venv)` is on, and that you ran the
   `pip install` from Step 3.
 - **The web page won't open / "address already in use"** → Another MLflow page may still be
@@ -269,14 +309,14 @@ Registered version: 1
 If your `venv` gets into a weird state (wrong Python version, half-installed packages, strange
 import errors that won't go away), the cleanest fix is to throw the whole `venv` away and build
 a fresh one. This turns off the broken environment, deletes it, builds a new one on **Python
-3.12**, upgrades `pip`, and reinstalls the three packages this chapter needs.
+3.13**, upgrades `pip`, and reinstalls the three packages this chapter needs.
 
 **Windows (PowerShell):**
 
 ```powershell
 deactivate
 Remove-Item -Recurse -Force .\venv
-py -3.12 -m venv venv
+py -3.13 -m venv venv
 .\venv\Scripts\Activate.ps1
 python --version
 python -m pip --version
@@ -290,7 +330,7 @@ python -m pip install "mlflow>=3,<3.10" pandas scikit-learn
 ```bash
 deactivate
 rm -rf venv
-python3.12 -m venv venv
+python3.13 -m venv venv
 source venv/bin/activate
 python --version
 python -m pip --version
@@ -305,18 +345,19 @@ python -m pip install "mlflow>=3,<3.10" pandas scikit-learn
 |------|---------|---------------|--------------|
 | Turn off the old toolbox | `deactivate` | `deactivate` | Steps out of the current `venv` (safe to ignore if none is active). |
 | Delete the old toolbox | `Remove-Item -Recurse -Force .\venv` | `rm -rf venv` | Removes the whole `venv` folder and everything inside it. |
-| Build a fresh toolbox | `py -3.12 -m venv venv` | `python3.12 -m venv venv` | Creates a brand-new empty `venv` using Python 3.12. |
+| Build a fresh toolbox | `py -3.13 -m venv venv` | `python3.13 -m venv venv` | Creates a brand-new empty `venv` using Python 3.13. |
 | Turn on the new toolbox | `.\venv\Scripts\Activate.ps1` | `source venv/bin/activate` | Activates it — your prompt now starts with `(venv)`. |
-| Check the Python version | `python --version` | `python --version` | Confirms you're on Python 3.12. |
+| Check the Python version | `python --version` | `python --version` | Confirms you're on Python 3.13. |
 | Check pip is present | `python -m pip --version` | `python -m pip --version` | Confirms the package installer is ready. |
 | Clear the screen | `cls` | `clear` | Tidies the terminal (purely cosmetic). |
 | Upgrade pip | `python -m pip install --upgrade pip` | `python -m pip install --upgrade pip` | Gets the newest installer so packages install cleanly. |
 | Reinstall the packages | `python -m pip install "mlflow>=3,<3.10" pandas scikit-learn` | `python -m pip install "mlflow>=3,<3.10" pandas scikit-learn` | Puts MLflow and its friends back into the fresh toolbox. |
 
-> **Why Python 3.12?** If `py -3.12` (Windows) or `python3.12` (macOS/Linux) says it can't find
-> that version, install Python 3.12 first, or use whichever 3.11–3.12 version you have. Very new
-> or very old Python versions sometimes trip up MLflow's dependencies, so pinning a known-good
-> one avoids a whole class of install headaches.
+> **Why Python 3.13?** This chapter's MLflow needs pandas 2, which has no ready-made Windows package
+> for Python 3.15 or newer. pip then tries to build pandas itself and fails. If `py -3.13` (Windows)
+> or `python3.13` (macOS/Linux) can't be found, install it with
+> [Chapter 01, Step 1](../chapter-01-setup/README.md#step-1--install-python). 64-bit 3.11, 3.12 and
+> 3.14 work too: use that number in the command instead.
 
 ## A real use case — the MLflow UI dashboard
 
@@ -753,7 +794,7 @@ not just a score, the whole paper trail behind it.
 > in your prompt:
 >
 > ```bash
-> source venv/bin/activate                        # if (venv) isn't already showing
+> source venv/bin/activate                        # if (venv) isn't showing (Windows: .\venv\Scripts\Activate.ps1)
 > python usecases/generate_usecase_data.py         # creates data/patient_encounters.csv
 > python usecases/healthcare_readmission_lab.py    # trains runs, creates readmission-risk-v1
 > ```
@@ -951,7 +992,7 @@ Click your top run, open **Artifacts**, confirm `churn_model` is there.
 > in your prompt:
 >
 > ```bash
-> source venv/bin/activate                        # if (venv) isn't already showing
+> source venv/bin/activate                        # if (venv) isn't showing (Windows: .\venv\Scripts\Activate.ps1)
 > python usecases/generate_usecase_data.py         # creates data/subscriber_activity.csv
 > python usecases/entertainment_churn_lab.py       # trains runs, creates subscriber-churn-v1
 > ```

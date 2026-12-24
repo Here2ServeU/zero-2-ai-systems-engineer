@@ -27,9 +27,9 @@ git config --global user.email "you@example.com"
 ```bash
 # PHASE 1 — folder + virtual environment
 cd ~/ai-ml-engineer/chapter-XX-...           # the chapter's lab folder
-python3 -m venv venv
-source venv/bin/activate                  # Windows: venv\Scripts\activate
-pip install -r requirements.txt           # or the chapter's pip install line
+python3.13 -m venv venv                   # Windows: py -3.13 -m venv venv
+source venv/bin/activate                  # Windows: .\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt # or the chapter's install line
 
 # PHASE 2 — write code, then commit
 git init
@@ -63,9 +63,9 @@ excludes `venv/`, build artifacts, Terraform state, and secrets.
 
 | Task | macOS / Linux | Windows |
 |---|---|---|
-| Activate venv | `source venv/bin/activate` | `venv\Scripts\activate` |
+| Activate venv | `source venv/bin/activate` | `.\venv\Scripts\Activate.ps1` |
 | Python 3 | `python3 script.py` | `python script.py` |
-| Install packages | `pip3 install pkg` | `pip install pkg` |
+| Install packages | `python -m pip install pkg` | `python -m pip install pkg` |
 | List files | `ls -la` | `dir` |
 | Set env variable | `export VAR=value` | `set VAR=value` (CMD) · `$env:VAR="value"` (PS) |
 | Git / Docker / kubectl / terraform | same | same |

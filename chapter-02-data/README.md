@@ -62,18 +62,42 @@ cd chapter-02-data
 A **virtual environment (venv)** is a private toolbox so this project's helpers don't bump
 into anything else on your computer. Create one and turn it on:
 
-```bash
-python3 -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
+**Windows (PowerShell, the VS Code terminal)**, one line at a time:
+
+```powershell
+py -3.13 -m venv venv
+.\venv\Scripts\Activate.ps1
+python ../chapter-01-setup/check_setup.py
 ```
 
-**What you should see:** your prompt now starts with `(venv)`. That means the toolbox is on.
+**Windows (Git Bash)**: if your prompt ends in `$`, use these instead:
+
+```bash
+py -3.13 -m venv venv
+source venv/Scripts/activate
+python ../chapter-01-setup/check_setup.py
+```
+
+> With `(venv)` on, start scripts with **`python`**, not `py`. `py` can pick a different Python that
+> doesn't have your helpers.
+
+**Mac / Linux:**
+
+```bash
+python3.13 -m venv venv
+source venv/bin/activate
+python ../chapter-01-setup/check_setup.py
+```
+
+**What you should see:** your prompt now starts with `(venv)`, and the check ends with `READY`. If you
+see `NOT READY` or a red error, stop and use the [Windows install help](../chapter-01-setup/README.md#windows-install-help) before installing.
 
 ### Step 3 — Install the three helpers we need
 
 We need three free helper toolkits. **Install** them with one command:
 
 ```bash
-pip install pandas scikit-learn numpy
+python -m pip install pandas scikit-learn numpy
 ```
 
 **What you should see:** lots of lines scrolling by, ending in something like
@@ -202,6 +226,8 @@ swap this manual file for a tool that keeps the notebook for you automatically.
 ## If something breaks
 
 - **`python: command not found`** → Try `python3` instead. On Windows use `python`.
+- **`Encountered error while generating package metadata` (pandas)** → Your Python is too new, too
+  old, 32-bit or ARM, so nothing was installed. See the [Windows install help](../chapter-01-setup/README.md#windows-install-help).
 - **`No module named pandas` (or sklearn / numpy)** → Your toolbox isn't on, or the helpers
   aren't installed. Make sure your prompt shows `(venv)`, then redo Step 2 and Step 3.
 - **`No such file or directory: '../data/transactions.csv'`** → You ran `train_model.py` before
