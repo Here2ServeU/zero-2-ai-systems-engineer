@@ -128,6 +128,10 @@ It installs Git, Python and VS Code, one click at a time.
 | Mac | [How to Install Git, Python and Visual Studio Code on Mac](https://www.youtube.com/watch?v=8ZIiXg4XOY0) | about 16 min |
 | Windows | [How to Install Git, Python and Visual Studio Code on Windows](https://www.youtube.com/watch?v=f091sbQSv7I) | about 28 min |
 
+> **One change from the videos:** install **Python 3.13**, not the newest Python from the yellow
+> button. Some packages don't support the newest one yet.
+> [Chapter 01, Step 1](chapter-01-setup/README.md#step-1--install-python) shows how.
+
 More setup videos: [youtube.com/@BuildWithEmmanuelN](https://www.youtube.com/@BuildWithEmmanuelN).
 
 ## What you need before Chapter 01

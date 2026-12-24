@@ -6,6 +6,9 @@
 *.tfstate
 *.tfstate.*
 
+# Virtual environments (Chapters 02-05)
+venv/
+
 # Python caches
 __pycache__/
 *.pyc

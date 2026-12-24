@@ -59,16 +59,45 @@ Inside you'll find an `app/` folder with two important files:
 
 ### Step 2 — Make a clean toolbox (virtual environment) and install the helpers
 
-```bash
-python3 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
+**Windows (PowerShell, the VS Code terminal)**, one line at a time:
+
+```powershell
+py -3.13 -m venv venv
+.\venv\Scripts\Activate.ps1
+python ../chapter-01-setup/check_setup.py
 ```
 
-- `python3 -m venv venv` makes a clean, private **toolbox** (a *virtual environment*) just for
+**Windows (Git Bash)**: if your prompt ends in `$`, use these instead:
+
+```bash
+py -3.13 -m venv venv
+source venv/Scripts/activate
+python ../chapter-01-setup/check_setup.py
+```
+
+> With `(venv)` on, start scripts with **`python`**, not `py`. `py` can pick a different Python that
+> doesn't have your helpers.
+
+**Mac / Linux:**
+
+```bash
+python3.13 -m venv venv
+source venv/bin/activate
+python ../chapter-01-setup/check_setup.py
+```
+
+When the check says `READY`, install the helpers (same command on every computer):
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+- `py -3.13 -m venv venv` (or `python3.13 -m venv venv`) makes a clean, private **toolbox** (a *virtual environment*) just for
   this project, so its tools don't bump into other projects.
-- `source venv/bin/activate` steps *into* that toolbox. (On Windows, type
-  `venv\Scripts\activate` instead.)
-- `pip install -r requirements.txt` reads the **shopping list** of helpers and installs them:
+- The `activate` line steps *into* that toolbox. Your prompt then starts with `(venv)`.
+- `check_setup.py` checks that your Python can install the helpers. If it says `NOT READY`, use the
+  [Windows install help](../chapter-01-setup/README.md#windows-install-help).
+- `python -m pip install -r requirements.txt` reads the **shopping list** of helpers and installs them:
   `flask` (builds the front desk), `scikit-learn` (builds the brain), plus `pandas` and
   `numpy` (number helpers).
 
@@ -80,7 +109,8 @@ pip install -r requirements.txt
 This is your **first** terminal. It will run the server and keep running.
 
 ```bash
-cd app && python api.py
+cd app
+python api.py
 ```
 
 **What you should see:** a few startup lines, then something like:
@@ -119,6 +149,9 @@ curl http://localhost:5000/health
 curl http://localhost:5000/info
 ```
 
+> **Windows (PowerShell):** type `curl.exe` instead of `curl`. In older PowerShell, plain `curl` is a
+> different tool.
+
 - `curl` is a tool that knocks on an API's door from the terminal.
 - `http://localhost:5000` means "the front desk on *this* computer, at window 5000."
   (`localhost` always means "this computer.")
@@ -134,6 +167,8 @@ curl http://localhost:5000/info
 
 Now the real thing. Still in your **second** terminal, send a pretend payment to `/predict`:
 
+**Mac / Linux / Windows Git Bash:**
+
 ```bash
 curl -X POST http://localhost:5000/predict \
   -H 'Content-Type: application/json' \
@@ -141,11 +176,21 @@ curl -X POST http://localhost:5000/predict \
        "is_large_txn":1,"is_late_night":1,"merch_txn_ct":2}'
 ```
 
+**Windows (PowerShell)**, one line at a time:
+
+```powershell
+$payment = '{"amount":950,"hour":3,"is_weekend":0,"amount_vs_avg":4.7,"is_large_txn":1,"is_late_night":1,"merch_txn_ct":2}'
+$payment | curl.exe -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d "@-"
+```
+
+The first line puts the payment in a box called `$payment`. The second hands it to curl; `"@-"` means
+"use what I was just handed." To send a different payment, change the first line and run both again.
+
 **What each part means, in plain words:**
 
 - `-X POST` — "I'm *sending* you some data," not just asking a question.
 - `-H 'Content-Type: application/json'` — a note that says "the data I'm sending is in JSON."
-- `-d '{...}'` — the actual payment, written as **JSON**. Each clue is a name and a number:
+- `-d '{...}'` (or `$payment` on Windows) — the actual payment, written as **JSON**. Each clue is a name and a number:
   a big `amount` of 950, at `hour` 3 (3 a.m.), much bigger than usual (`amount_vs_avg` 4.7),
   late at night, and so on. These are exactly the seven clues the brain looks at.
 
@@ -182,10 +227,13 @@ is how a real website or app would use your fraud detector.
 - **Your `curl` command looks stuck / nothing happens** → You probably typed `curl` in the
   *same* terminal that's running the server. Open a **second** terminal (Step 4) and run `curl`
   there.
-- **`command not found: curl`** → Most Macs and Linux have curl already. On Windows, use
-  **PowerShell** (it includes curl), or install Git which also brings it along.
+- **`command not found: curl`** → Most Macs and Linux have curl already. On Windows, type
+  `curl.exe` in **PowerShell** (Windows 10 and 11 include it).
+- **`Cannot bind parameter 'Headers'` or `Body must be JSON` (Windows)** → You used the Mac / Linux
+  command. Use the PowerShell version in Step 6.
 - **`ModuleNotFoundError: No module named 'flask'`** → You skipped the toolbox or the install.
-  Run `source venv/bin/activate` then `pip install -r requirements.txt` again (Step 2).
+  Turn the toolbox on (`source venv/bin/activate`, or `.\venv\Scripts\Activate.ps1` on Windows), then
+  run `python -m pip install -r requirements.txt` again (Step 2).
 
 ## What you just learned
 

@@ -5,6 +5,18 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 
 ## [Unreleased]
 
+### Fixed (Windows setup, Chapters 01-05)
+- `pip install` no longer fails on pandas (`Encountered error while generating package metadata`, then
+  `No module named 'pandas'`). Chapter 04's MLflow needs pandas 2, which has no Windows package for
+  Python 3.15, for ARM or for 32-bit. Chapter 01 now installs 64-bit Python 3.13, and Chapters 02-05 build
+  their virtual environment with it.
+- New `chapter-01-setup/check_setup.py` says `READY` or `NOT READY` before anything is installed.
+- Windows commands are now separate PowerShell lines (no `&&`), and Chapter 01 has a Windows install help table.
+- Chapter 05 has PowerShell versions of its `curl` commands.
+- Chapters 02-05 have Git Bash steps and say to use `python`, not `py`, once the toolbox is on. Chapter 04
+  checks that MLflow is installed before the first run.
+- `.gitignore` now covers `venv/`.
+
 ### Fixed (Chapter 10 platform)
 - The platform now builds on AWS's **Free plan**. That plan only launches Free Tier instance types, so the
   dev node group (t3.medium Spot) failed about 15 minutes into `terraform apply` with

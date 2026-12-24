@@ -68,18 +68,42 @@ you should see a `src` folder.
 
 Create and turn on a fresh **virtual environment (venv)**:
 
-```bash
-python3 -m venv venv && source venv/bin/activate   # Windows: py source -m venv venv && venv\Scripts\activate
+**Windows (PowerShell, the VS Code terminal)**, one line at a time:
+
+```powershell
+py -3.13 -m venv venv
+.\venv\Scripts\Activate.ps1
+python ../chapter-01-setup/check_setup.py
 ```
 
-**What you should see:** your prompt now starts with `(venv)`.
+**Windows (Git Bash)**: if your prompt ends in `$`, use these instead:
+
+```bash
+py -3.13 -m venv venv
+source venv/Scripts/activate
+python ../chapter-01-setup/check_setup.py
+```
+
+> With `(venv)` on, start scripts with **`python`**, not `py`. `py` can pick a different Python that
+> doesn't have your helpers.
+
+**Mac / Linux:**
+
+```bash
+python3.13 -m venv venv
+source venv/bin/activate
+python ../chapter-01-setup/check_setup.py
+```
+
+**What you should see:** your prompt now starts with `(venv)`, and the check ends with `READY`. If you
+see `NOT READY` or a red error, stop and use the [Windows install help](../chapter-01-setup/README.md#windows-install-help) before installing.
 
 ### Step 3: Install the three helpers
 
 Same three free toolkits as last chapter:
 
 ```bash
-pip install pandas scikit-learn numpy
+python -m pip install pandas scikit-learn numpy
 ```
 
 **What you should see:** lines scrolling by, ending in `Successfully installed ...`.
@@ -199,6 +223,8 @@ Anomalies: 60 (4.0%)
 
 ## If something breaks
 
+- **`Encountered error while generating package metadata` (pandas)** → Your Python is too new, too
+  old, 32-bit or ARM, so nothing was installed. See the [Windows install help](../chapter-01-setup/README.md#windows-install-help).
 - **`No module named pandas` (or sklearn / numpy)** → Your toolbox isn't on, or helpers aren't
   installed. Confirm your prompt shows `(venv)`, then redo Step 2 and Step 3.
 - **`No such file or directory: '../data/fintech_transactions.csv'`** → You ran
