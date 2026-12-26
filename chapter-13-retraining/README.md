@@ -1,46 +1,16 @@
-# Chapter 13 — The Weather Station: notice when the world changes, retrain safely
+# Chapter 13: The Weather Station (Drift and Retraining)
 
-> Matches **Chapter 13** in the book. Block **7 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.13.0`. Retrains the fraud model from [Chapter 09](../chapter-09-cicd) and runs
-> on the [Chapter 10](../chapter-10-kubernetes) platform.
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
-|---|---|
-| 1. Build it locally | **Runs free on your laptop** |
-| 2. Make it cloud-ready | **Runs free on your laptop** |
-| 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
-| 4. Harden it | **Needs an account that may cost money** (+ a small database) |
+> **Core idea:** The world changes. A model doesn't, unless you retrain it.
 
----
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** Why start a new robot in report-only mode? *(You see what it would do before it can do harm.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
 
-## The finished thing
+Matches **Chapter 13** in the book. Block **7 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.13.0`. Retrains the fraud model from [Chapter 09](../chapter-09-cicd) and runs on the [Chapter 10](../chapter-10-kubernetes) platform.
 
-Fraudsters changed tactics: instead of big purchases at 3 a.m., they now test stolen cards with
-tiny daytime purchases at busy shops. The old model catches **16%** of them. The weather station
-notices that the data changed, trains a new model on recent transactions, checks it against the
-old one **on the same rows**, and promotes it only because it passes every gate.
-
-```text
-$ make storm
-{
-  "trigger": "drift",
-  "drifted_features": ["merch_txn_ct"],
-  "champion":   {"recall": 0.1628, "precision": 0.875,  "f1": 0.2745},
-  "challenger": {"recall": 0.8837, "precision": 0.9048, "f1": 0.8941},
-  "gates": {"enough_rows": true, "labels_look_sane": true, "no_missing_values": true,
-            "recall_floor": true, "precision_floor": true, "beats_champion": true},
-  "version": "2", "decision": "promoted", "alias": "champion", "previous": "1"
-}
-```
-
-```text
-THE FRAUD-CHECK BANK                     blocks built: 7 of 12
-  [07] [08] [09] [10] [11] [12] ......... built
-  [13 Weather station]  <-- you are here (lit)
-  [14 Test kitchen] ..................... next
-```
-
-## The big idea (in plain words)
+## The story
 
 A model is a snapshot of the world on the day it was trained. The world keeps moving: prices
 rise, shops get busier, fraudsters learn. Nothing crashes, no alarm rings; the model just quietly
@@ -70,42 +40,76 @@ registry and the records are what make it safe at a bank.
         register v(n) with lineage ──▶ auto: alias champion   |   Stage 4: alias candidate → human approves
 ```
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** watch the weather. It's block 7 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
 
-- **Data drift**: the inputs today look different from the inputs the model learned from.
-- **PSI (Population Stability Index)**: one number for "how much did this feature's distribution
-  move?" Under 0.1 stable, 0.1–0.2 watch, 0.2+ drifted.
-- **Continuous training**: retraining on a schedule or trigger, by a pipeline, not by hand.
-- **Champion / challenger**: the model serving today / the new one trying to replace it.
-- **Model registry**: the list of every model version, with labels saying which one serves.
-- **Alias**: a movable label on a version (`champion`, `candidate`, `previous`).
-- **Promotion gate**: one check a model must pass before it's promoted.
-- **Lineage**: the record of which data and which code produced a model.
-- **Recall / precision**: of the real frauds, how many we caught / of our alarms, how many were real.
+**Three steps today:**
+
+1. **Notice** that the data changed
+2. **Train** a challenger, and race it
+3. **Promote** it only if it passes every gate
+
+## Your path
+
+| Stage | Cost |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Runs free on your laptop** |
+| 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
+| 4. Harden it | **Needs an account that may cost money** (+ a small database) |
+
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
+
+## The finished thing
+
+Fraudsters changed tactics: instead of big purchases at 3 a.m., they now test stolen cards with
+tiny daytime purchases at busy shops. The old model catches **16%** of them. The weather station
+notices that the data changed, trains a new model on recent transactions, checks it against the
+old one **on the same rows**, and promotes it only because it passes every gate.
+
+```text
+$ make storm
+{
+  "trigger": "drift",
+  "drifted_features": ["merch_txn_ct"],
+  "champion":   {"recall": 0.1628, "precision": 0.875,  "f1": 0.2745},
+  "challenger": {"recall": 0.8837, "precision": 0.9048, "f1": 0.8941},
+  "gates": {"enough_rows": true, "labels_look_sane": true, "no_missing_values": true,
+            "recall_floor": true, "precision_floor": true, "beats_champion": true},
+  "version": "2", "decision": "promoted", "alias": "champion", "previous": "1"
+}
+```
+
+```text
+THE FRAUD-CHECK BANK                     blocks built: 7 of 12
+  [07] [08] [09] [10] [11] [12] ......... built
+  [13 Weather station]  <-- you are here (lit)
+  [14 Test kitchen] ..................... next
+```
 
 ---
 
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
+## New words
+
+| Word | Plain words |
+|---|---|
+| **Data drift** | The inputs today look different from the inputs the model learned from. |
+| **Champion / challenger** | The model serving today / the new one trying to replace it. |
+| **Promotion gate** | One check a model must pass before it's promoted. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **PSI (Population Stability Index)**: one number for "how much did this feature's distribution move?" Under 0.1 stable, 0.1–0.2 watch, 0.2+ drifted.
+- **Continuous training**: retraining on a schedule or trigger, by a pipeline, not by hand.
+- **Model registry**: the list of every model version, with labels saying which one serves.
+- **Alias**: a movable label on a version (`champion`, `candidate`, `previous`).
+- **Lineage**: the record of which data and which code produced a model.
+- **Recall / precision**: of the real frauds, how many we caught / of our alarms, how many were real.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
+
+---
 
 ## Stage 1 — Build it locally
 
@@ -150,6 +154,8 @@ Two details that matter:
   skops refuses anything it doesn't know, unless the code names it (`SKOPS_TRUSTED` in `pipeline.py`).
 
 ### BUILD IT
+
+**Guess first:** fraudsters changed their tricks. How much of the new fraud will the old model catch?
 
 **Do it by hand first.** These are the commands `make local`, `make first` and `make storm` run:
 
@@ -437,7 +443,23 @@ cd ../chapter-10-kubernetes && make platform-down
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+Set the bar too high, on purpose:
+
+```bash
+make strict
+make status
+```
+
+**You should see** `"decision": "rejected"`, and the gate that said no. Then `status` shows the same champion as before.
+
+**A rejected model isn't a broken system.** It's the gate doing its job, and customers keep the model that
+already works.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **Your own storm.** Add a third world to `data.py` (fraud moves to weekends, say). Which
    feature does PSI flag? Does the challenger pass the gates?
@@ -445,6 +467,44 @@ cd ../chapter-10-kubernetes && make platform-down
    with a flood of false alarms. Write the test first.
 3. **Real data.** Export 5,000 labelled rows to CSV and run with `CURRENT_DATA=/path/file.csv`
    (mount it into the job). What would you need to change for Parquet files in S3?
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make storm` | `"decision": "promoted"`, `"previous": "1"` |
+| 2 | `make check` | `Stage 2 checks: GREEN` |
+| 3 | `make run` | the job's audit line in the cloud; model files under `s3://<bucket>/artifacts` |
+| 4 | `make run` after `make harden` | `"decision": "awaiting_approval"`, then `make approve` works |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `PG_PASSWORD ... run make local first` | Run `make local`: it writes `stage-1-local/.env`. |
+| `"decision": "error"` with `Connection refused` | MLflow isn't up yet: `docker compose -f stage-1-local/docker-compose.yml ps`. |
+| `No database secret yet` (Stage 4) | Run `make db` first (about 10 minutes). |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Nothing crashed. How did the station know something was wrong?
+2. What must a new model do before it serves customers?
+
+<details><summary>Answers</summary>
+
+1. PSI, the drift number. The new data didn't look like the old data.
+2. Pass every gate, and beat the champion on the same rows.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "A model gets worse without breaking when..."
 
 ## What you just learned
 
@@ -457,7 +517,13 @@ cd ../chapter-10-kubernetes && make platform-down
 
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
-## Where to next
+## Your win
 
-[Chapter 14 — Try new recipes on a few guests first (Progressive delivery)](../chapter-14-deployment):
-the test kitchen that ships the new champion to 10% of customers before everyone.
+**Your model keeps up with the world, safely.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 14: The Test Kitchen (Progressive Delivery)](../chapter-14-deployment/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

@@ -1,13 +1,14 @@
-# Chapter 02 — Your very first tiny AI experiment
+# Chapter 02: Your First Tiny AI Experiment
 
-> Matches **Chapter 02** in the book. This is your first taste of machine learning.
-> The runnable scripts for this chapter are in this folder.
+7 small steps · Runs free on your laptop · Matches Chapter 02 in the book
 
-**Labels:** Runs free on your laptop
+> **Core idea:** Show it examples. Hide some for the quiz.
 
----
+**Before you start:** open your terminal, and go to the course folder, `zero-2-ai-systems-engineer`.
+**Remember this?** What does the computer run: what you see, or what you saved? *(What you saved.)*
+Type every command exactly as written.
 
-## The big idea (in plain words)
+## The story
 
 Imagine you want to teach a friend to spot a fake $20 bill. You don't hand them a rulebook.
 Instead, you show them lots of real bills and lots of fake ones until they start noticing the
@@ -17,15 +18,29 @@ We'll make a pretend pile of purchases, mark which ones are sneaky fakes, and le
 **learn from examples** which ones look like trouble. Then we'll quiz it on purchases it has
 never seen and check how well it did. That's a whole machine-learning experiment, in miniature.
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** teach the computer from examples. It's station 2 of 6 on the way to the bank.
 
-- **AI / ML** — software that learns patterns from examples instead of being told every rule.
-- **Dataset** — a table of examples, like a spreadsheet with rows and columns.
-- **Model** — a pattern-spotter that learns from examples and then guesses on new ones.
-- **Train** — let the model study the examples so it can guess well later.
-- **Fraud** — fake or sneaky purchases that should not happen. This is what we're hunting.
-- **Train/test split** — splitting examples into two piles: most to study, some kept hidden to quiz with.
-- **Accuracy / precision / recall** — three ways to measure how good the model's guesses are.
+```text
+set up -> [FIRST TRY] -> judge fairly -> keep notes -> front desk -> pack it
+```
+
+**Three steps today:**
+
+1. **Make** 1,000 pretend purchases
+2. **Train** a model on most of them
+3. **Quiz** it on the ones it never saw
+
+## Your path
+
+| Step | What you do |
+|:-:|---|
+| 1 | Go to this chapter's project folder |
+| 2 | Make a clean toolbox just for this project |
+| 3 | Install the three helpers we need |
+| 4 | Move into the code folder |
+| 5 | Make the pretend pile of purchases |
+| 6 | Teach the computer and grade it |
+| 7 | Read your handwritten experiment log |
 
 ## What you will build
 
@@ -34,11 +49,32 @@ then grades itself and writes the score into a little log file. You'll see somet
 
 ```
 Generated 1000 rows, 18 fraud
-Acc:0.995 Pre:1.000 Rec:0.800
+Acc:1.000 Pre:1.000 Rec:1.000
 Logged to logs/experiments.txt
 ```
 
 (Your exact numbers may differ a little — that's normal.)
+
+---
+
+## New words
+
+| Word | Plain words |
+|---|---|
+| **Dataset** | A table of examples, like a spreadsheet with rows and columns. |
+| **Model** | A pattern-spotter that learns from examples and then guesses on new ones. |
+| **Train/test split** | Splitting examples into two piles: most to study, some kept hidden to quiz with. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **AI / ML** — software that learns patterns from examples instead of being told every rule.
+- **Train** — let the model study the examples so it can guess well later.
+- **Fraud** — fake or sneaky purchases that should not happen. This is what we're hunting.
+- **Accuracy / precision / recall** — three ways to measure how good the model's guesses are.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
 
@@ -118,6 +154,8 @@ cd src
 
 ### Step 5 — Make the pretend pile of purchases
 
+**Guess first:** out of 1,000 purchases, how many will be fraud?
+
 Run the first program. It invents 1,000 fake purchases and saves them as a table:
 
 ```bash
@@ -162,7 +200,7 @@ python train_model.py
 **What you should see:** two lines, something like:
 
 ```
-Acc:0.995 Pre:1.000 Rec:0.800
+Acc:1.000 Pre:1.000 Rec:1.000
 Logged to logs/experiments.txt
 ```
 
@@ -193,6 +231,8 @@ Logged to logs/experiments.txt
 > and still be right 98% of the time (high accuracy!) while catching zero fraud (recall = 0).
 > That's why precision and recall matter — they show what accuracy hides.
 
+> **A perfect score?** Don't trust it yet. Our pretend fraud follows one simple rule, so it's easy to find. Real fraud isn't.
+
 ### Step 7 — Read your handwritten experiment log
 
 Every run added a line to a log file. Look at it:
@@ -204,7 +244,7 @@ cat ../logs/experiments.txt
 **What you should see:** one line per run, each with a date/time and the three scores, like:
 
 ```
-2026-06-15 23:21|acc=1.000|prec=0.000|rec=0.000
+2026-06-15 23:21|acc=1.000|prec=1.000|rec=1.000
 ```
 
 This little file is your experiment notebook — kept by hand for now. In **Chapter 04** you'll
@@ -212,30 +252,65 @@ swap this manual file for a tool that keeps the notebook for you automatically.
 
 ---
 
-## Try it yourself (mini challenges)
+## Break it, then fix it
+
+In `train_model.py`, change `max_depth=5` to `max_depth=1`. Now the model may ask only one question. Run it:
+
+```bash
+python train_model.py
+```
+
+**You should see:**
+
+```text
+Acc:0.970 Pre:0.000 Rec:0.000
+```
+
+Look closely. **It's right 97% of the time, and it caught no fraud at all.** That's why one score is never enough. Change it
+back to `5`, and run it again. (A long yellow warning is fine. It says the model never answered "fraud".)
+
+## Lab
+
+**Your job:** change one thing at a time, and watch the scores.
 
 - **Catch more fraud.** In `generate_data.py`, change `n = 1000` to `n = 5000` and rerun
-  both programs. More examples often means the model learns better. Did recall change?
+  both programs. How many are fraud now? The scores stay perfect, because our pretend rule is an easy one.
 - **Change the fraud rule.** Change `amounts > 800` to `amounts > 400` in `generate_data.py`,
-  rerun both, and watch how the counts and scores shift.
-- **Give the robot fewer questions.** In `train_model.py`, change `max_depth=5` to
-  `max_depth=1`. Rerun it. A robot allowed only one question usually scores worse — see for yourself.
+  rerun both, and watch the fraud count go up.
 - **Build up your log.** Run `python train_model.py` three times, then `cat ../logs/experiments.txt`.
   Notice it now has three lines. You're keeping a history by hand.
 
-## If something breaks
+## Checkpoint
 
-- **`python: command not found`** → Try `python3` instead. On Windows use `python`.
-- **`Encountered error while generating package metadata` (pandas)** → Your Python is too new, too
-  old, 32-bit or ARM, so nothing was installed. See the [Windows install help](../chapter-01-setup/README.md#windows-install-help).
-- **`No module named pandas` (or sklearn / numpy)** → Your toolbox isn't on, or the helpers
-  aren't installed. Make sure your prompt shows `(venv)`, then redo Step 2 and Step 3.
-- **`No such file or directory: '../data/transactions.csv'`** → You ran `train_model.py` before
-  `generate_data.py`. Run `python generate_data.py` first.
-- **`can't open file 'generate_data.py'`** → You're in the wrong folder. Make sure you did
-  `cd src` (Step 4). Type `ls` to confirm you see the `.py` files.
-- **Precision or recall shows `0.000`** → Totally normal here. Fraud is rare, so by luck the
-  quiz pile may contain few or no fraud cases. Try the `n = 5000` challenge above.
+Run `python generate_data.py`, then `python train_model.py`.
+
+**You should see** `18 fraud`, and `Rec:1.000`.
+
+## Stuck?
+
+| You see | What it means, and what to do |
+|---|---|
+| `python: command not found` | Try `python3` instead. On Windows use `python`. |
+| `Encountered error while generating package metadata` (pandas) | Your Python is too new, too old, 32-bit or ARM, so nothing was installed. See the [Windows install help](../chapter-01-setup/README.md#windows-install-help). |
+| `No module named pandas` (or sklearn / numpy) | Your toolbox isn't on, or the helpers aren't installed. Make sure your prompt shows `(venv)`, then redo Step 2 and Step 3. |
+| `No such file or directory: '../data/transactions.csv'` | You ran `train_model.py` before `generate_data.py`. Run `python generate_data.py` first. |
+| `can't open file 'generate_data.py'` | You're in the wrong folder. Make sure you did `cd src` (Step 4). Type `ls` to confirm you see the `.py` files. |
+| Precision or recall shows `0.000` | The model never answered "fraud". Check that `max_depth` is back to `5` in `train_model.py`, and run it again. |
+
+## Self-check
+
+1. Why hide some examples from the model?
+2. A model is 97% right, and its recall is 0. Is it good?
+
+<details><summary>Answers</summary>
+
+1. So the quiz is fair. It must answer on purchases it never saw.
+2. No. It missed every fraud.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "I hide some examples because..."
 
 ## What you just learned
 
@@ -247,7 +322,13 @@ swap this manual file for a tool that keeps the notebook for you automatically.
   need more than just accuracy when the thing you're hunting (fraud) is rare.
 - You kept an experiment log by hand — a habit Chapter 04 will automate.
 
-## Where to next
+## Your win
 
-[Chapter 03 — Teach the computer to spot trouble](../chapter-03-models). You'll grow this into
-two real-world detectors: one for bank fraud, and one that finds odd hospital readings all by itself.
+**You trained a model, and gave it a fair quiz.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 03: Teach the Computer to Spot Trouble](../chapter-03-models/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

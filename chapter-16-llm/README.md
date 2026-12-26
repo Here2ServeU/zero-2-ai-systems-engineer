@@ -1,17 +1,14 @@
-# Chapter 16 — The Translator's Desk: one safe door to the smart writing robot
+# Chapter 16: The Translator's Desk (LLM Gateway)
 
-> Matches **Chapter 16** in the book. Block **10 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.16.0`. Runs on the [Chapter 10](../chapter-10-kubernetes) platform; its
-> numbers feed the [Chapter 15](../chapter-15-dashboards) control room.
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
-|---|---|
-| 1. Build it locally | **Runs free on your laptop** (the practice provider). A real provider costs a little per question |
-| 2. Make it cloud-ready | **Runs free on your laptop** |
-| 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
-| 4. Harden it | **Needs an account that may cost money** |
+> **Core idea:** One desk holds the key, and counts every word.
 
----
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** What should every panel do? *(Answer a question.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
+
+Matches **Chapter 16** in the book. Block **10 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.16.0`. Runs on the [Chapter 10](../chapter-10-kubernetes) platform; its numbers feed the [Chapter 15](../chapter-15-dashboards) control room.
 
 > ### Money and keys: read this first
 >
@@ -25,7 +22,47 @@
 >   terminal (`export ANTHROPIC_API_KEY=...`); in the cloud it lives in AWS Secrets Manager.
 > - **Get permission first** if the account isn't yours.
 
----
+## The story
+
+A smart writing robot is brilliant, slow, sometimes busy, and **costs money every time you ask**.
+If every app in the bank called it directly, the bank would have keys in ten places, ten
+different ideas about timeouts, and no idea what it spends.
+
+So the bank sets up a **translator's desk** (an **LLM gateway**):
+
+1. **One key, one drawer.** Only the desk has the key, read from the secret store.
+2. **One set of rules.** Maximum question size, maximum answer length, a deadline, and polite
+   retries when the robot says "busy" (and never when it says "your key is wrong").
+3. **One meter.** Tokens in, tokens out, estimated dollars, by provider and model.
+4. **Any robot.** Anthropic, OpenAI or Google (or the free practice one) behind the same door.
+5. **Privacy.** The desk never writes customers' words into its logs.
+
+```text
+ Chapter 17 library ─┐                          ┌─▶ Anthropic  (ANTHROPIC_API_KEY)
+ Chapter 18 front   ─┼─▶ llm-api  POST /v1/chat ─┼─▶ OpenAI     (OPENAI_API_KEY)
+ door (later)        │   limits · retries ·      ├─▶ Google     (GEMINI_API_KEY)
+                     │   tokens · cost · metrics └─▶ practice   (free, no key)
+        inside the cluster only (no public entrance)
+```
+
+**Your station:** talk to the writing robot safely. It's block 10 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
+
+**Three steps today:**
+
+1. **Open** one desk for every app
+2. **Set** the limits
+3. **Count** the words and the cost
+
+## Your path
+
+| Stage | Cost |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** (the practice provider). A real provider costs a little per question |
+| 2. Make it cloud-ready | **Runs free on your laptop** |
+| 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
+| 4. Harden it | **Needs an account that may cost money** |
+
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
 
 ## The finished thing
 
@@ -54,62 +91,28 @@ THE FRAUD-CHECK BANK                     blocks built: 10 of 12
   [17 Library] .......................... next
 ```
 
-## The big idea (in plain words)
+---
 
-A smart writing robot is brilliant, slow, sometimes busy, and **costs money every time you ask**.
-If every app in the bank called it directly, the bank would have keys in ten places, ten
-different ideas about timeouts, and no idea what it spends.
+## New words
 
-So the bank sets up a **translator's desk** (an **LLM gateway**):
+| Word | Plain words |
+|---|---|
+| **API key** | The secret that lets you call (and pay for) a provider. |
+| **Token** | A piece of a word (~4 characters). Providers charge per token, in and out. |
+| **LLM gateway** | One service that every app uses to reach LLMs. |
 
-1. **One key, one drawer.** Only the desk has the key, read from the secret store.
-2. **One set of rules.** Maximum question size, maximum answer length, a deadline, and polite
-   retries when the robot says "busy" (and never when it says "your key is wrong").
-3. **One meter.** Tokens in, tokens out, estimated dollars, by provider and model.
-4. **Any robot.** Anthropic, OpenAI or Google (or the free practice one) behind the same door.
-5. **Privacy.** The desk never writes customers' words into its logs.
-
-```text
- Chapter 17 library ─┐                          ┌─▶ Anthropic  (ANTHROPIC_API_KEY)
- Chapter 18 front   ─┼─▶ llm-api  POST /v1/chat ─┼─▶ OpenAI     (OPENAI_API_KEY)
- door (later)        │   limits · retries ·      ├─▶ Google     (GEMINI_API_KEY)
-                     │   tokens · cost · metrics └─▶ practice   (free, no key)
-        inside the cluster only (no public entrance)
-```
-
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+<details>
+<summary>More words, for later in this chapter</summary>
 
 - **LLM (large language model)**: the smart writing robot.
-- **API key**: the secret that lets you call (and pay for) a provider.
-- **Token**: a piece of a word (~4 characters). Providers charge per token, in and out.
-- **LLM gateway**: one service that every app uses to reach LLMs.
 - **Provider adapter**: the small piece of code that speaks one provider's API.
 - **Retry with backoff**: try again after 1 s, 2 s, 4 s … but only for "busy", never for "wrong key".
 - **Rate limit (HTTP 429)**: the provider asking you to slow down.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
-
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
 
 ## Stage 1 — Build it locally
 
@@ -132,6 +135,8 @@ and `make ask Q="What is KYC, in one sentence?"` give a real answer with real to
 Why plain HTTPS instead of three SDKs? [ADR 0002](docs/adr/0002-plain-https-not-sdks.md).
 
 ### BUILD IT
+
+**Guess first:** the practice robot is free. Will the desk still show a cost?
 
 **Do it by hand first.** These are the commands `make local`, `make ask` and `make metrics` run:
 
@@ -352,7 +357,22 @@ per answer?*
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+Ask for a very long answer:
+
+```bash
+curl -s -X POST localhost:8016/v1/chat -H 'Content-Type: application/json' -d '{"question":"hi","max_tokens":2000}'
+```
+
+**You should see** the desk refuse, with this message: `max_tokens must be 1-512`.
+
+The robot was never called, so it cost nothing. Without a limit, one mistake in one app could run up the bill. Ask again with
+`"max_tokens":120`.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **Fallback.** If the main provider fails twice, try a second one. Where would that code go,
    and what new test proves it?
@@ -360,6 +380,44 @@ per answer?*
    timeouts and metrics?
 3. **Bedrock adapter.** Write `BedrockProvider` using the AWS SDK and Pod Identity (no key). What
    does the Terraform need?
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make ask` | JSON with `text`, `usage`, `cost_usd` |
+| 2 | `make check` | `Stage 2 checks: GREEN` |
+| 3 | `make test` | `helm test passed` and an answer through the tunnel |
+| 4 | `make harden` | an HPA, a PDB, a NetworkPolicy and a PrometheusRule for `llm-api` |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `Set ANTHROPIC_API_KEY in this terminal first` | `export ANTHROPIC_API_KEY=...` in the same terminal, then `make local PROVIDER=anthropic`. |
+| `anthropic answered HTTP 401` | Wrong or revoked key. Make a new one in the provider's console. |
+| `anthropic answered HTTP 404` | The model name was retired: set `LLM_MODEL` to a current one from the provider's list. |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Why retry when the robot says "busy" (429), but not "wrong key" (401)?
+2. How do you test a paid service for free?
+
+<details><summary>Answers</summary>
+
+1. Busy passes. A wrong key stays wrong.
+2. With a fake one that answers in the same shape.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "Every app should use one desk because..."
 
 ## What you just learned
 
@@ -371,7 +429,13 @@ per answer?*
 
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
-## Where to next
+## Your win
 
-[Chapter 17 — The Library (RAG)](../chapter-17-rag): the robot answers from the bank's own
-policies, with citations, through this desk.
+**Your AI has one door, one key and one bill.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 17: The Library (RAG)](../chapter-17-rag/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

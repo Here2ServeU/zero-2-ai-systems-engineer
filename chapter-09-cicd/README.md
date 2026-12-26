@@ -1,42 +1,16 @@
-# Chapter 09 — The Robot Inspector: check every change, sign every release (CI/CD)
+# Chapter 09: The Robot Inspector (CI/CD)
 
-> Matches **Chapter 09** in the book. Block **3 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.9.0`. Builds on [Chapter 07](../chapter-07-terraform) (state bucket) and
-> [Chapter 08](../chapter-08-cloud) (the servers that will run your released image).
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
-|---|---|
-| 1. Build it locally | **Runs free on your laptop** |
-| 2. Make it cloud-ready | **Needs the internet** (a free GitHub account; no card) |
-| 3. Ship it | **Needs an account that may cost money** (cents per month*) · Easier with a helper the first time |
-| 4. Harden it | **Needs the internet** (changes your GitHub repository settings) |
+> **Core idea:** Check every change the same way, every time.
 
----
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** Why does the `fraud-api` service have no `ports:` line? *(So nobody can skip the front door.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
 
-## The finished thing
+Matches **Chapter 09** in the book. Block **3 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.9.0`. Builds on [Chapter 07](../chapter-07-terraform) (state bucket) and [Chapter 08](../chapter-08-cloud) (the servers that will run your released image).
 
-You open a pull request. Five robot jobs check it. You merge. Two minutes later a **signed**,
-**scanned** image is in your registry, and you can prove where it came from:
-
-```text
-$ make verify IMAGE=123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-1a2b3c4d5e6f
->>> 1/3 Signature: signed by the release workflow on main?        PASS
->>> 2/3 SBOM attestation: list of contents signed by the same workflow?  PASS
->>> 3/3 Provenance: built from this repository by GitHub Actions?  PASS
-Verified: 123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-1a2b3c4d5e6f
-```
-
-`123456789012` stands for your own AWS account number.
-
-```text
-THE FRAUD-CHECK BANK                     blocks built: 3 of 12
-  [07 Blueprint office] ................. built
-  [08 Neighborhood + front door] ........ built
-  [09 Robot inspector]  <-- you are here (lit)
-  [10 Apartment building] ............... next
-```
-
-## The big idea (in plain words)
+## The story
 
 Every change to the bank must pass the **inspector** before it moves in. A human inspector gets
 tired and skips steps. A **robot inspector** checks every change, the same way, every time:
@@ -64,44 +38,72 @@ passes).
                  Chapter 08 servers pull THAT image (image_uri)
 ```
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** put a robot at the gate. It's block 3 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
 
-- **CI/CD**: Continuous Integration / Continuous Delivery.
-- **GitHub Actions**: GitHub's robot. **Workflow**: its instructions (a YAML file).
-  **Job**: a group of steps on one fresh machine. **Step**: one command or action.
-- **Pull request (PR)**: "please review and merge my change".
-- **Lint**: an automatic check for bugs and bad patterns. **Coverage**: how much code tests run.
-- **Container registry (ECR)**: a library of images. **Immutable tag**: a label that can never be
-  moved to different contents.
-- **OIDC**: a way for GitHub to prove "I am this repo's workflow" so a cloud hands over
-  short-lived credentials. No stored keys.
-- **SBOM**: a software bill of materials, the full ingredient list of the image.
-- **Signing / provenance**: a tamper-proof stamp saying who built the image, and a record of how.
-- **Branch protection**: rules that stop anyone merging to `main` without green checks.
+**Three steps today:**
+
+1. **Check** it on your laptop: `make check`
+2. **Open** a pull request, and let the robot check it again
+3. **Ship** only what passed, with a signature
+
+## Your path
+
+| Stage | Cost |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Needs the internet** (a free GitHub account; no card) |
+| 3. Ship it | **Needs an account that may cost money** (cents per month*) · Easier with a helper the first time |
+| 4. Harden it | **Needs the internet** (changes your GitHub repository settings) |
+
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
+
+## The finished thing
+
+You open a pull request. Five robot jobs check it. You merge. Two minutes later a **signed**,
+**scanned** image is in your registry, and you can prove where it came from:
+
+```text
+$ make verify IMAGE=123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-1a2b3c4d5e6f
+>>> 1/3 Signature: signed by the release workflow on main?        PASS
+>>> 2/3 SBOM attestation: list of contents signed by the same workflow?  PASS
+>>> 3/3 Provenance: built from this repository by GitHub Actions?  PASS
+Verified: 123456789012.dkr.ecr.us-east-1.amazonaws.com/zero2ai/fraud-api:sha-1a2b3c4d5e6f
+```
+
+`123456789012` stands for your own AWS account number.
+
+```text
+THE FRAUD-CHECK BANK                     blocks built: 3 of 12
+  [07 Blueprint office] ................. built
+  [08 Neighborhood + front door] ........ built
+  [09 Robot inspector]  <-- you are here (lit)
+  [10 Apartment building] ............... next
+```
 
 ---
 
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
+## New words
+
+| Word | Plain words |
+|---|---|
+| **CI/CD** | Continuous Integration / Continuous Delivery. |
+| **Pull request (PR)** | "please review and merge my change". |
+| **Lint** | An automatic check for bugs and bad patterns. **Coverage**: how much code tests run. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **GitHub Actions**: GitHub's robot. **Workflow**: its instructions (a YAML file). **Job**: a group of steps on one fresh machine. **Step**: one command or action.
+- **Container registry (ECR)**: a library of images. **Immutable tag**: a label that can never be moved to different contents.
+- **OIDC**: a way for GitHub to prove "I am this repo's workflow" so a cloud hands over short-lived credentials. No stored keys.
+- **SBOM**: a software bill of materials, the full ingredient list of the image.
+- **Signing / provenance**: a tamper-proof stamp saying who built the image, and a record of how.
+- **Branch protection**: rules that stop anyone merging to `main` without green checks.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
+
+---
 
 ## Stage 1 — Build it locally
 
@@ -154,6 +156,8 @@ removes the container).
 
 **2. Read one test** in `app/tests/test_api.py`, for example `test_bad_values_are_explained`.
 Each row in `@pytest.mark.parametrize` is one bad input and the message the API must give back.
+
+**Guess first:** how many tests will pass?
 
 **3. Run the robot's checklist yourself. Do it by hand first.** These are the main commands
 `make check` (`stage-1-local/check.sh`) runs, the same ones the robot runs:
@@ -523,7 +527,25 @@ If you're finished with Chapters 07–09: `cd ../chapter-07-terraform && make do
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+Let a bad hour in. In `app/fraud_api/api.py`, change `<= 23` to `<= 24`. Then run the tests:
+
+```bash
+cd app && ../.venv/bin/pytest; cd ..
+```
+
+**You should see** one test fail, and it names the rule you broke:
+
+```text
+FAILED tests/test_api.py::test_bad_values_are_explained[change0-hour must be 0-23]
+```
+
+You changed one character, and the robot caught it. Put `23` back, and run the tests again: `18 passed`.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **Add a test** for `/ready` returning `status: ready`, then a test for an `X-Request-Id` longer
    than 100 characters. What should the API do? Change it and make both pass.
@@ -531,6 +553,43 @@ If you're finished with Chapters 07–09: `cd ../chapter-07-terraform && make do
    What do you gain? What do you lose?
 3. **Read a plan in a PR.** Use the `ch09 Infra` workflow to plan a change to Chapter 08 and
    explain each `+`, `~`, and `-` line to a friend.
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make check` | `18 passed`, coverage ~99%, `Stage 1 checks: GREEN` |
+| 2 | Pull request | All five **ch09 CI** jobs green |
+| 3 | `make release` | Run summary shows `Image` and `Digest` |
+| 4 | `make verify IMAGE=...` | `Verified: <image>` |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | Repo name or environment doesn't match the trust policy ([runbook](docs/runbook.md)). |
+| Required checks never start on a PR | The workflow file must exist on `main` first. Merge Chapter 09's workflows, then open the PR. |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Why run the robot's checks on your laptop first?
+2. Name three things the robot checks.
+
+<details><summary>Answers</summary>
+
+1. You find the problem in minutes, before anyone else sees it.
+2. Any three: style, tests, known dangers, leaked keys, and that the box runs.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "A robot inspector is better than a tired person because..."
 
 ## What you just learned
 
@@ -545,8 +604,13 @@ If you're finished with Chapters 07–09: `cd ../chapter-07-terraform && make do
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) ·
 [cost](docs/cost.md) · [workflow map](stage-2-cloud-ready/README.md)
 
-## Where to next
+## Your win
 
-[Chapter 10 — Run many copies safely (Kubernetes)](../chapter-10-kubernetes): the apartment
-building where your signed image runs as many copies, restarts itself, and rolls out new versions
-without downtime.
+**No change gets in unchecked.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 10: The Apartment Building (Kubernetes)](../chapter-10-kubernetes/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

@@ -1,17 +1,57 @@
-# Chapter 10 — The Apartment Building: run many copies safely (Kubernetes)
+# Chapter 10: The Apartment Building (Kubernetes)
 
-> Matches **Chapter 10** in the book. Block **4 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.10.0`. Runs its own copy of the app from [Chapter 09](../chapter-09-cicd) (in `app/`, so this chapter works on its own),
-> and builds the **cloud platform** Chapters 11–18 run on ([PLATFORM.md](PLATFORM.md)).
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
+> **Core idea:** Say how many you want. Kubernetes keeps the promise.
+
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** Name three things the robot checks. *(Style, tests, leaked keys, and more.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
+
+Matches **Chapter 10** in the book. Block **4 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.10.0`. Runs its own copy of the app from [Chapter 09](../chapter-09-cicd) (in `app/`, so this chapter works on its own), and builds the **cloud platform** Chapters 11–18 run on ([PLATFORM.md](PLATFORM.md)).
+
+## The story
+
+In Chapter 08 each teller had a whole **house** (a server). Moving in a new teller took minutes,
+and most of each house stood empty.
+
+An **apartment building** fits many tellers in a few buildings. A **building manager** keeps a
+promise you write down, like *"always keep 2 tellers on duty"*. If one gets sick, the manager
+replaces them. If the line gets long, the manager calls in more. That manager is **Kubernetes**.
+
+You describe what you want in short files:
+
+- a **Deployment**: *how many copies*, and how to check each one is alive and ready;
+- a **Service**: *one front desk* that sends each visitor to a healthy copy.
+
+Then **Helm** packs those files into a reusable **chart** with settings (**values**) for each stage.
+
+```text
+                    Service (front desk)  ──▶  only Ready copies get visitors
+                          │
+     ┌────────────────────┼────────────────────┐
+  [pod 1]  zone a      [pod 2]  zone b      [pod 3]  zone a     ← Deployment keeps N running
+     ▲ startup / readiness (/ready) / liveness (/health) checks on every copy
+```
+
+**Your station:** run many copies. It's block 4 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
+
+**Three steps today:**
+
+1. **Ask** for 2 copies
+2. **Delete** one, and watch it come back
+3. **Scale** up, then back down
+
+## Your path
+
+| Stage | Cost |
 |---|---|
 | 1. Build it locally | **Runs free on your laptop** · Easier with a helper the first time |
 | 2. Make it cloud-ready | **Runs free on your laptop** |
 | 3. Ship it | **Needs an account that may cost money** (~$0.16/hour* while the platform exists) |
 | 4. Harden it | **Needs an account that may cost money** |
 
----
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
 
 ## The finished thing
 
@@ -39,67 +79,31 @@ THE FRAUD-CHECK BANK                     blocks built: 4 of 12
   [11 Health monitor] ................... next
 ```
 
-## The big idea (in plain words)
+---
 
-In Chapter 08 each teller had a whole **house** (a server). Moving in a new teller took minutes,
-and most of each house stood empty.
+## New words
 
-An **apartment building** fits many tellers in a few buildings. A **building manager** keeps a
-promise you write down, like *"always keep 2 tellers on duty"*. If one gets sick, the manager
-replaces them. If the line gets long, the manager calls in more. That manager is **Kubernetes**.
+| Word | Plain words |
+|---|---|
+| **Kubernetes (k8s)** | The building manager that runs many copies and replaces sick ones. |
+| **Pod** | One running copy. **Replica**: one of the copies you asked for. |
+| **Deployment** | "always keep N copies running". **Service**: the front desk. |
 
-You describe what you want in short files:
+<details>
+<summary>More words, for later in this chapter</summary>
 
-- a **Deployment**: *how many copies*, and how to check each one is alive and ready;
-- a **Service**: *one front desk* that sends each visitor to a healthy copy.
-
-Then **Helm** packs those files into a reusable **chart** with settings (**values**) for each stage.
-
-```text
-                    Service (front desk)  ──▶  only Ready copies get visitors
-                          │
-     ┌────────────────────┼────────────────────┐
-  [pod 1]  zone a      [pod 2]  zone b      [pod 3]  zone a     ← Deployment keeps N running
-     ▲ startup / readiness (/ready) / liveness (/health) checks on every copy
-```
-
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
-
-- **Kubernetes (k8s)**: the building manager that runs many copies and replaces sick ones.
 - **Cluster / node**: the whole building / one machine in it.
-- **Pod**: one running copy. **Replica**: one of the copies you asked for.
-- **Deployment**: "always keep N copies running". **Service**: the front desk.
 - **Probes**: startup ("finished starting?"), readiness ("ready for visitors?"), liveness ("still alive?").
 - **kind**: Kubernetes in Docker, a free practice cluster on your laptop.
 - **Helm / chart / values / release**: package manager / package / settings / one installed copy.
 - **EKS / AKS / GKE**: managed Kubernetes on AWS / Azure / Google Cloud.
-- **HPA, PDB, NetworkPolicy, topology spread**: autoscaler, disruption budget, pod firewall,
-  "spread across zones".
+- **HPA, PDB, NetworkPolicy, topology spread**: autoscaler, disruption budget, pod firewall, "spread across zones".
 - **Admission policy (Kyverno)**: a guard at the building door that checks every new pod.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
-
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
 
 ## Stage 1 — Build it locally
 
@@ -159,6 +163,8 @@ curl -s localhost:8080/ready; kill %1
 
 On Docker Desktop the image is already visible to the cluster, so skip `kind load` (the script
 works out which you have). Next time, `make local` and `make local-test` do all of this for you.
+
+**Guess first:** we delete one of two copies. How many will be Ready in a minute?
 
 **We do: the self-healing trick.**
 
@@ -488,7 +494,21 @@ without customers noticing.*
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+Take away a safety net. In `stage-4-harden/values.yaml`, under `topologySpread:`, change `enabled: true` to
+`enabled: false`. Then run:
+
+```bash
+make check
+```
+
+**You should see** `[ERROR] Stage 4 deployment is missing a safety net`. Without that line, every copy could land in one
+building. Put `true` back, and run it until it says `GREEN`.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **Break the readiness probe.** Set `probes.readinessPath: /nope` in a copy of the Stage 2
    values and `make local-helm`. What does `kubectl get pods` show? Why does Helm's `--wait` time out?
@@ -496,6 +516,43 @@ without customers noticing.*
    `kubectl describe pod` call it? (`OOMKilled`.)
 3. **Explain to a friend** why `make harden-policy` refuses the image from `make build` but
    accepts the one from Chapter 09's release, even though they're built from the same code.
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make local-test` | `[OK] All checks passed.` |
+| 2 | `make check` | four `[OK] rendered` lines and `Stage 2 checks: GREEN` |
+| 3 | `make test` | `[OK] Stage 3 checks passed: http://...:8010/health` |
+| 4 | `make test4` | `Unsigned image refused (as it should be)` and `Stage 4 checks passed` |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `ImagePullBackOff` on your laptop | `make local` again: it loads the image into kind/minikube. |
+| `Cluster zero2ai-eks-dev not found` | `make platform-up` first (and keep the same `ENV`). |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Which check decides if a copy gets visitors?
+2. Why add a small values file for each stage, instead of copying the big one?
+
+<details><summary>Answers</summary>
+
+1. Readiness. Liveness decides if it gets replaced.
+2. You see only what changed, and one fix reaches every stage.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "Kubernetes is like a building manager because..."
 
 ## What you just learned
 
@@ -508,7 +565,13 @@ without customers noticing.*
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) ·
 [cost](docs/cost.md) · [platform guide](PLATFORM.md)
 
-## Where to next
+## Your win
 
-[Chapter 11 — The Health Monitor](../chapter-11-monitoring): every copy reports its own vital
-signs, and you set a promise (an SLO) with alarms that fire before customers notice.
+**Your app heals itself.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 11: The Health Monitor (Observability)](../chapter-11-monitoring/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

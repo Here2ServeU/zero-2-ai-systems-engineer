@@ -1,20 +1,62 @@
-# Chapter 17 — The Library: answers from the bank's own policies
+# Chapter 17: The Library (RAG)
 
-> Matches **Chapter 17** in the book. Block **11 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.17.0`. Asks the robot only through [Chapter 16](../chapter-16-llm)'s
-> translator's desk, on the [Chapter 10](../chapter-10-kubernetes) platform.
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
+> **Core idea:** Find the page first. Then answer, and show the page.
+
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** What does the desk count? *(Words in, words out, and the cost.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
+
+Matches **Chapter 17** in the book. Block **11 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.17.0`. Asks the robot only through [Chapter 16](../chapter-16-llm)'s translator's desk, on the [Chapter 10](../chapter-10-kubernetes) platform.
+
+> No API key needed: the practice provider (Chapter 16) answers from the passages it's given.
+> With a key, `make local PROVIDER=anthropic` gives real answers; the key goes to the gateway only.
+
+## The story
+
+The robot from Chapter 16 has read most of the internet, but not **your bank's** rule book. Ask
+it about your policies and it will answer confidently anyway, sometimes wrongly.
+
+A **library** fixes that (this is **RAG**, retrieval-augmented generation):
+
+1. **Cut** the rule book into passages of a few sentences.
+2. **Index** them: turn every passage into a list of numbers (a vector), so similar text has
+   similar numbers.
+3. **Search**: turn the question into numbers too, and find the closest passages.
+4. **Ask with the pages**: send the robot only those passages, with the rule "answer only from
+   these, cite them, say you don't know otherwise".
+5. **Refuse early**: if no passage is close enough, answer "I don't know" yourself.
+6. **Exam**: a list of real questions and the right policy for each. Search must keep passing it.
+
+```text
+ question ─▶ search the index (in the image) ─▶ best passages ≥ 0.08? ── no ──▶ "I don't know" (free)
+                                                      │ yes
+                                                      ▼
+              llm-api (Chapter 16) ◀── "answer ONLY from [1] [2] [3], cite them"
+                      │
+                      ▼
+                 answer + sources + cited
+```
+
+**Your station:** let the robot read your own books. It's block 11 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
+
+**Three steps today:**
+
+1. **Search** the bank's own rules
+2. **Answer** only from those pages
+3. **Say** "I don't know" when there's no page
+
+## Your path
+
+| Stage | Cost |
 |---|---|
 | 1. Build it locally | **Runs free on your laptop** (search and the exam need only Python; the robot can be the practice one) |
 | 2. Make it cloud-ready | **Runs free on your laptop** |
 | 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
 | 4. Harden it | **Needs an account that may cost money** |
 
-> No API key needed: the practice provider (Chapter 16) answers from the passages it's given.
-> With a key, `make local PROVIDER=anthropic` gives real answers; the key goes to the gateway only.
-
----
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
 
 ## The finished thing
 
@@ -51,65 +93,28 @@ THE FRAUD-CHECK BANK                     blocks built: 11 of 12
   [18 Open-for-business sign] ........... next (the capstone)
 ```
 
-## The big idea (in plain words)
+---
 
-The robot from Chapter 16 has read most of the internet, but not **your bank's** rule book. Ask
-it about your policies and it will answer confidently anyway, sometimes wrongly.
+## New words
 
-A **library** fixes that (this is **RAG**, retrieval-augmented generation):
+| Word | Plain words |
+|---|---|
+| **RAG (retrieval-augmented generation)** | Find the right text first, then let the robot answer from it. |
+| **Chunk (passage)** | A few whole sentences cut from a document. |
+| **Embedding (vector)** | A list of numbers that stands for a piece of text. |
 
-1. **Cut** the rule book into passages of a few sentences.
-2. **Index** them: turn every passage into a list of numbers (a vector), so similar text has
-   similar numbers.
-3. **Search**: turn the question into numbers too, and find the closest passages.
-4. **Ask with the pages**: send the robot only those passages, with the rule "answer only from
-   these, cite them, say you don't know otherwise".
-5. **Refuse early**: if no passage is close enough, answer "I don't know" yourself.
-6. **Exam**: a list of real questions and the right policy for each. Search must keep passing it.
+<details>
+<summary>More words, for later in this chapter</summary>
 
-```text
- question ─▶ search the index (in the image) ─▶ best passages ≥ 0.08? ── no ──▶ "I don't know" (free)
-                                                      │ yes
-                                                      ▼
-              llm-api (Chapter 16) ◀── "answer ONLY from [1] [2] [3], cite them"
-                      │
-                      ▼
-                 answer + sources + cited
-```
-
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
-
-- **RAG (retrieval-augmented generation)**: find the right text first, then let the robot answer from it.
-- **Chunk (passage)**: a few whole sentences cut from a document.
-- **Embedding (vector)**: a list of numbers that stands for a piece of text.
 - **Vector search**: find the vectors closest to the question's vector (cosine similarity).
 - **TF-IDF**: weigh words by how often they appear here and how rare they are overall.
 - **Grounded answer / citation**: an answer that comes from (and points to) the given passages.
 - **hit@3**: share of exam questions whose right policy is in the top 3 results.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
-
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
 
 ## Stage 1 — Build it locally
 
@@ -143,6 +148,8 @@ Two honest misses: those questions use words the policies don't. You'll fix one.
 Why a hashing embedder and not a neural model? [ADR 0002](docs/adr/0002-hashing-first-then-measure.md).
 
 ### BUILD IT
+
+**Guess first:** 19 questions about the bank's rules. How many will search get wrong?
 
 **Do it by hand first.** These are the commands `make index`, `make search`, `make eval`,
 `make local` and `make ask` run:
@@ -339,7 +346,28 @@ cd ../chapter-10-kubernetes && make platform-down
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+The library says "I don't know" when no page is close enough. Take that rule away for one exam:
+
+```bash
+cd app && RAG_MIN_SCORE=0 ../.venv/bin/python -m rag.evaluate index eval/golden.yaml; cd ..
+```
+
+**You should see:**
+
+```text
+LEAK  Give me a recipe for pancakes.  (out of scope, but search found something)
+...
+Library exam: FAILED
+```
+
+Now it finds a "page" in the bank's rules for pancakes. That's how a robot starts making things up. Run `make eval`. The rule is
+back, and so is `PASSED`.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **A new book.** Add `app/corpus/09-complaints.md` and three exam questions for it. Does the
    exam still pass?
@@ -347,6 +375,43 @@ cd ../chapter-10-kubernetes && make platform-down
    container. Which misses disappear? Re-tune `RAG_MIN_SCORE`.
 3. **Check the citations.** Add a test that fails if the answer's cited passage doesn't contain
    the key number (e.g. "30" for the SAR deadline).
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make eval` | `Library exam: PASSED` |
+| 2 | `make check` | `Stage 2 checks: GREEN` |
+| 3 | `make test` | one answer with `cited`, one `"refused": true` |
+| 4 | `make harden` | HPA, PDB, NetworkPolicy, PrometheusRule for `rag-api` |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `Library exam: FAILED` | Read the `MISS` lines; add a thesaurus entry or fix the book; never lower the bar without a reason. |
+| `gateway unreachable` | Chapter 16's `llm-api` isn't running (`make ship` deploys it). |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Why refuse before asking the robot?
+2. Someone rewrites a policy, and answers get worse. What tells you first?
+
+<details><summary>Answers</summary>
+
+1. The robot may guess. A refusal is free, and it's honest.
+2. The library exam. It fails before customers see it.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "A library beats a robot's memory because..."
 
 ## What you just learned
 
@@ -357,7 +422,13 @@ cd ../chapter-10-kubernetes && make platform-down
 
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
-## Where to next
+## Your win
 
-[Chapter 18 — The Open-for-Business Sign (capstone)](../chapter-18-prodllm): a public front door
-with keys, guardrails, budgets, a shared cache, safe releases and the whole control room.
+**Your AI shows the page its answer came from.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 18: The Open-for-Business Sign (Capstone)](../chapter-18-prodllm/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

@@ -1,17 +1,55 @@
-# Chapter 15 — The Control Room: the whole bank on one screen
+# Chapter 15: The Control Room (Dashboards)
 
-> Matches **Chapter 15** in the book. Block **9 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.15.0`. Watches everything from [Chapter 11](../chapter-11-monitoring) to
-> [Chapter 14](../chapter-14-deployment) on the [Chapter 10](../chapter-10-kubernetes) platform.
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
+> **Core idea:** Every panel answers a question.
+
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** Why start a new version with 10%? *(If it's bad, most customers never see it.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
+
+Matches **Chapter 15** in the book. Block **9 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.15.0`. Watches everything from [Chapter 11](../chapter-11-monitoring) to [Chapter 14](../chapter-14-deployment) on the [Chapter 10](../chapter-10-kubernetes) platform.
+
+## The story
+
+Chapter 11 gave the fraud API a health monitor. Since then the bank grew: a night guard
+(Ch 12), a weather station that retrains the model (Ch 13), a test kitchen that releases new
+versions carefully (Ch 14). Each has its own numbers in its own place. At 3 a.m. nobody has time
+to visit six places.
+
+A **control room** puts the answers to on-call questions on one screen, in the order you ask
+them. Three rules make it trustworthy:
+
+1. **Every panel answers a question.** If it can't say which one, it goes.
+2. **Dashboards are code.** Reviewed, versioned, tested, rebuilt the same way every time.
+3. **Show money next to health.** The cheapest moment to fix waste is when you can see it.
+
+```text
+ app/control_room/dashboards.py ──make dashboards──▶ stage-2-cloud-ready/dashboards/*.json
+          │ tests: metric catalog, layout, SLO numbers      │
+          │ promtool: every query parses                    ├── laptop: Grafana file provisioning (read-only)
+          ▼                                                 └── cluster: ConfigMaps labelled grafana_dashboard=1
+    pull request review                                          → the platform Grafana's sidecar loads them
+```
+
+**Your station:** put it all on one screen. It's block 9 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
+
+**Three steps today:**
+
+1. **Ask** the questions you'd have at 3 a.m.
+2. **Write** the screen as code
+3. **Test** it before anyone needs it
+
+## Your path
+
+| Stage | Cost |
 |---|---|
 | 1. Build it locally | **Runs free on your laptop** |
 | 2. Make it cloud-ready | **Runs free on your laptop** |
 | 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
 | 4. Harden it | **Needs an account that may cost money** |
 
----
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
 
 ## The finished thing
 
@@ -43,61 +81,28 @@ THE FRAUD-CHECK BANK                     blocks built: 9 of 12
   [16 Translator's desk] ................ next
 ```
 
-## The big idea (in plain words)
-
-Chapter 11 gave the fraud API a health monitor. Since then the bank grew: a night guard
-(Ch 12), a weather station that retrains the model (Ch 13), a test kitchen that releases new
-versions carefully (Ch 14). Each has its own numbers in its own place. At 3 a.m. nobody has time
-to visit six places.
-
-A **control room** puts the answers to on-call questions on one screen, in the order you ask
-them. Three rules make it trustworthy:
-
-1. **Every panel answers a question.** If it can't say which one, it goes.
-2. **Dashboards are code.** Reviewed, versioned, tested, rebuilt the same way every time.
-3. **Show money next to health.** The cheapest moment to fix waste is when you can see it.
-
-```text
- app/control_room/dashboards.py ──make dashboards──▶ stage-2-cloud-ready/dashboards/*.json
-          │ tests: metric catalog, layout, SLO numbers      │
-          │ promtool: every query parses                    ├── laptop: Grafana file provisioning (read-only)
-          ▼                                                 └── cluster: ConfigMaps labelled grafana_dashboard=1
-    pull request review                                          → the platform Grafana's sidecar loads them
-```
-
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
-
-- **Dashboards as code**: dashboards written as files in Git and loaded by Grafana, not clicked.
-- **Provisioning**: Grafana loading data sources and dashboards from files at start-up.
-- **Golden signals**: traffic, errors, latency, saturation (from Chapter 11).
-- **Template variable**: a picker at the top of a dashboard (data source, which app) that every panel uses.
-- **Unit cost**: what one unit of business work costs (here: 1,000 fraud checks).
-- **Booked vs used**: CPU an app *requests* (and you pay for) vs CPU it actually *uses*.
-- **OpenCost**: open-source tool that prices each pod from the real node prices.
-
 ---
 
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
+## New words
+
+| Word | Plain words |
+|---|---|
+| **Dashboards as code** | Dashboards written as files in Git and loaded by Grafana, not clicked. |
+| **Golden signals** | Traffic, errors, latency, saturation (from Chapter 11). |
+| **Unit cost** | What one unit of business work costs (here: 1,000 fraud checks). |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **Provisioning**: Grafana loading data sources and dashboards from files at start-up.
+- **Template variable**: a picker at the top of a dashboard (data source, which app) that every panel uses.
+- **Booked vs used**: CPU an app *requests* (and you pay for) vs CPU it actually *uses*.
+- **OpenCost**: open-source tool that prices each pod from the real node prices.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
+
+---
 
 ## Stage 1 — Build it locally
 
@@ -139,6 +144,8 @@ curl -s 'localhost:3015/api/search?tag=zero2ai' | python3 -m json.tool
 ```
 
 Next time, `make dashboards`, `make local`, `make break` and `make fix` do all of this for you.
+
+**Guess first:** you change a title in Grafana, and press Save. What happens?
 
 **You do:**
 1. Change any panel's title in Grafana and press **Save**. What happens, and why is that good?
@@ -335,7 +342,26 @@ cd ../chapter-10-kubernetes && make platform-down
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+Misspell one name. In `app/control_room/dashboards.py`, find the first `fraud_predictions_total`, and change it to
+`fraud_prediction_total`. Then run the tests:
+
+```bash
+cd app && ../.venv/bin/pytest; cd ..
+```
+
+*(No `.venv` yet? Run `make check` once. It makes one.)* **You should see** this among the failures:
+
+```text
+FAILED tests/test_dashboards.py::test_every_metric_is_one_the_course_produces[control-room]
+```
+
+Grafana wouldn't complain. It would show "No data" at 3 a.m. The test complains now. Put the `s` back.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **A third screen.** Build a "Model health" dashboard from Chapter 13's numbers: last retrain
    decision, champion version, drift per feature. What metrics would the retrain job need to
@@ -344,6 +370,44 @@ cd ../chapter-10-kubernetes && make platform-down
    `changes(fraud_model_info[1m]) > 0`). Does the error spike line up with a release?
 3. **Budget burn-down.** Add a panel for Chapter 11's 30-day error budget left, and a stat that
    turns red when this week's spend would run out before month-end.
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make local` | the Control Room shows copies up, fraud checks per second and decisions by label |
+| 2 | `make check` | `Stage 2 checks: GREEN` |
+| 3 | `make test` | both dashboard UIDs listed, `[OK] Read-only` |
+| 4 | `make harden` | `ReleaseAborted`, `ClusterCpuNearlyFull`, `ControlRoomBlind` in Prometheus → Alerts |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `GRAFANA_ADMIN_PASSWORD ... run make local first` | Run `make local`: it writes `stage-1-local/.env`. |
+| `committed JSON is up to date` test fails | You edited the Python: run `make dashboards`. |
+| `metrics nobody produces (typo?)` | Fix the metric name, or add a real metric to `catalog.py` with who produces it. |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Someone fixes a panel by clicking, and it's gone the next day. Why?
+2. Why show the cost next to the health?
+
+<details><summary>Answers</summary>
+
+1. The screen is built from the code. Change the code instead.
+2. You fix waste when you can see it.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "Every panel on a screen should..."
 
 ## What you just learned
 
@@ -356,7 +420,13 @@ cd ../chapter-10-kubernetes && make platform-down
 
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
-## Where to next
+## Your win
 
-[Chapter 16 — The Translator's desk (LLM gateway)](../chapter-16-llm): the bank starts talking to a
-large language model safely, and the control room gets a new row to watch.
+**One screen answers your 3 a.m. questions.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 16: The Translator's Desk (LLM Gateway)](../chapter-16-llm/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

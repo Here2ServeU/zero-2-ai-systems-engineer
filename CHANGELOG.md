@@ -5,6 +5,20 @@ each chapter from 07 on is one minor version (`v0.7.0` … `v0.17.0`), and the c
 
 ## [Unreleased]
 
+### Changed (every chapter: one layout)
+- All 18 chapters now follow the same layout as Python for AI/ML Systems: core idea, story, three steps, three new words, a guess
+  before you run, one thing to break and fix, a lab, a checkpoint, a self-check, and one sentence to teach back.
+- Folder names, step numbers, stages, `make` commands and code are the same, so older videos and links still work.
+- New [START-HERE.md](START-HERE.md) with the Terminal Bridge. The Windows `make` setup is there once, not in 13 places.
+- `COURSE_MAP.md` and `PROGRESS.md` now include Chapters 01 to 06.
+
+### Fixed (numbers that didn't match the code, Chapters 02-04, 06)
+- Chapter 02 prints `Rec:1.000`, not `0.800`. Chapter 03 has 10 frauds, not 41, and catches 2 of 2. Chapter 04 prints
+  `Recall: 1.000`, and its three trees tie. The pages now say so, and say why a perfect score on easy data proves little.
+- Chapter 03: a challenge with `amounts>900` crashed, because it left only 1 fraud. Another changed one number where three were needed.
+- Chapter 04: `--criterion` defaults to `gini`, not `entropy`.
+- Chapter 06: `docker stop` doesn't bring a container back with `restart: unless-stopped`. That challenge is now about the health check.
+
 ### Fixed (Windows setup, Chapters 01-05)
 - `pip install` no longer fails on pandas (`Encountered error while generating package metadata`, then
   `No module named 'pandas'`). Chapter 04's MLflow needs pandas 2, which has no Windows package for

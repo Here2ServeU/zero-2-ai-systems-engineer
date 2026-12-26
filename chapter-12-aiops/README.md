@@ -1,17 +1,60 @@
-# Chapter 12 — The Night Guard: spot trouble, act safely (AIOps)
+# Chapter 12: The Night Guard (AIOps)
 
-> Matches **Chapter 12** in the book. Block **6 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.12.0`. Reads the numbers from [Chapter 11](../chapter-11-monitoring) and acts
-> on the [Chapter 10](../chapter-10-kubernetes) platform.
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
+> **Core idea:** A robot may take small steps. Big steps need a person.
+
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** Why not sound the alarm when the CPU is busy? *(It may hurt nobody.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
+
+Matches **Chapter 12** in the book. Block **6 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.12.0`. Reads the numbers from [Chapter 11](../chapter-11-monitoring) and acts on the [Chapter 10](../chapter-10-kubernetes) platform.
+
+## The story
+
+Chapter 11 gave the bank a health monitor and alarms that wake a person. But many 3 a.m. fixes
+are the same small step every time ("add a teller"), and the numbers often show trouble coming
+before it arrives.
+
+A good **night guard**:
+
+1. **watches** the monitor (reads metrics from Prometheus);
+2. **thinks** (is this unusual? is it climbing?);
+3. **decides** what it's *allowed* to do (the rulebook);
+4. **acts** small and reversible, or **proposes** and leaves it to a human;
+5. **writes everything down** (an audit trail).
+
+That's **AIOps**: using data and simple models to run operations. The hard part isn't the
+detection; it's the **guardrails** that keep a robot from making an outage worse.
+
+```text
+ Prometheus ──▶ look (2 signals, last 15 min) ──▶ think (spike? trend?) ──▶ STABLE: done
+                                                        │ WARNING
+                                                        ▼
+            rulebook: paused? report mode? cooldown? cap? approval line?
+                   │ act                 │ propose / skip
+                   ▼                     ▼
+          +1 copy (HPA min or replicas)  JSON report + Kubernetes Event, nothing changed
+```
+
+**Your station:** hire a careful night guard. It's block 6 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
+
+**Three steps today:**
+
+1. **Watch** the numbers
+2. **Decide** with a rulebook
+3. **Act** small, or ask a person
+
+## Your path
+
+| Stage | Cost |
 |---|---|
 | 1. Build it locally | **Runs free on your laptop** |
 | 2. Make it cloud-ready | **Runs free on your laptop** |
 | 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
 | 4. Harden it | **Needs an account that may cost money** |
 
----
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
 
 ## The finished thing
 
@@ -40,68 +83,30 @@ THE FRAUD-CHECK BANK                     blocks built: 6 of 12
   [13 Weather station] .................. next
 ```
 
-## The big idea (in plain words)
+---
 
-Chapter 11 gave the bank a health monitor and alarms that wake a person. But many 3 a.m. fixes
-are the same small step every time ("add a teller"), and the numbers often show trouble coming
-before it arrives.
+## New words
 
-A good **night guard**:
+| Word | Plain words |
+|---|---|
+| **AIOps** | Using data and models to spot and fix operational problems. |
+| **Guardrail** | A rule that limits what the robot may do (cap, cooldown, approval line). |
+| **Kill switch** | One human action that stops the robot acting. |
 
-1. **watches** the monitor (reads metrics from Prometheus);
-2. **thinks** (is this unusual? is it climbing?);
-3. **decides** what it's *allowed* to do (the rulebook);
-4. **acts** small and reversible, or **proposes** and leaves it to a human;
-5. **writes everything down** (an audit trail).
+<details>
+<summary>More words, for later in this chapter</summary>
 
-That's **AIOps**: using data and simple models to run operations. The hard part isn't the
-detection; it's the **guardrails** that keep a robot from making an outage worse.
-
-```text
- Prometheus ──▶ look (2 signals, last 15 min) ──▶ think (spike? trend?) ──▶ STABLE: done
-                                                        │ WARNING
-                                                        ▼
-            rulebook: paused? report mode? cooldown? cap? approval line?
-                   │ act                 │ propose / skip
-                   ▼                     ▼
-          +1 copy (HPA min or replicas)  JSON report + Kubernetes Event, nothing changed
-```
-
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
-
-- **AIOps**: using data and models to spot and fix operational problems.
 - **Anomaly / z-score**: a reading far from normal / how many standard deviations away it is.
 - **Trend (slope)**: how much the numbers change per reading, from a straight-line fit.
 - **Auto-remediation**: a robot applying a fix by itself.
-- **Guardrail**: a rule that limits what the robot may do (cap, cooldown, approval line).
-- **Kill switch**: one human action that stops the robot acting.
 - **Blast radius**: how much damage one wrong action could do.
 - **RBAC Role**: the exact list of things a pod may do in Kubernetes.
 - **CronJob**: "run this on a schedule"; **`concurrencyPolicy: Forbid`**: never two at once.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
-
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
 
 ## Stage 1 — Build it locally
 
@@ -137,6 +142,8 @@ Status: WARNING
 The brain and the rulebook don't touch the network, so they're tested with made-up numbers.
 
 ### BUILD IT
+
+**Guess first:** there are 4 copies, and it's busy. Will the guard add a fifth by itself?
 
 **Do it by hand first.** These are the commands `make demo` runs:
 
@@ -368,13 +375,75 @@ cd ../chapter-10-kubernetes && make platform-down
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+Remove a rule from the rulebook. In `app/aiops/guardrails.py`, change `if wanted > policy.approval_above:` to
+`if wanted > policy.approval_above + 9:`. Then run:
+
+```bash
+make demo
+```
+
+**You should see** the guard add a fifth copy without asking anyone:
+
+```text
+  [act   ] act: 4 -> 5 copies (add 1 copy within all limits)
+```
+
+Would a test catch that? Yes:
+
+```bash
+cd app && ../.venv/bin/pytest; cd ..
+```
+
+`test_big_changes_need_a_human` fails. Take out the `+ 9`, and run the tests again.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **A third signal.** Add the error ratio (`sli:predict_errors:ratio_rate5m` from Chapter 11) as a
    reason to *stop* acting: scaling doesn't fix a bad release.
 2. **Scale down too.** Write the guardrail for removing a copy. Which extra rules does it need?
    (Hint: never below the HPA's original minimum; a longer cooldown.)
 3. **Explain a decision** from an Event to a friend, using only the Event text.
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make watch-local` | JSON with `"status"` and `"decision": "propose"` or `"none"` |
+| 2 | `make check` | `37 passed` and `Stage 2 checks: GREEN` |
+| 3 | `make run` | a report; nothing changed (`"mode": "report"`) |
+| 4 | `make load` then `make run` | `"decision": "act"`, `"applied": true`, an `AIOpsAct` Event |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `"reason": "not enough data yet"` | Prometheus needs 3+ minutes of numbers. Wait and run again. |
+| `"reason": "cannot read metrics-api"` (Stage 4) | Chapter 11's app isn't deployed: `make ship` in Chapter 11 (or rerun `make harden` here, which deploys it). |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Name two guardrails, and what each one stops.
+2. Why start a new robot in report-only mode?
+
+<details><summary>Answers</summary>
+
+1. Any two: a cap stops endless copies. A cooldown stops a loop. Approval stops a big mistake.
+2. You see what it would do before it can do harm.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "I let a robot act alone only when..."
 
 ## What you just learned
 
@@ -386,7 +455,13 @@ cd ../chapter-10-kubernetes && make platform-down
 
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
-## Where to next
+## Your win
 
-[Chapter 13 — Notice when the world changes (Drift & retraining)](../chapter-13-retraining): the
-weather station that notices when customers' behaviour changes, and retrains the model.
+**Your guard takes small steps, and writes them all down.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 13: The Weather Station (Drift and Retraining)](../chapter-13-retraining/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

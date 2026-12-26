@@ -1,13 +1,13 @@
-# Chapter 01 — Set up your computer and say hello
+# Chapter 01: Set Up Your Computer and Say Hello
 
-> Matches **Chapter 01** in the book. This is the very first step of the whole journey.
-> The runnable scripts for this chapter are in this folder.
+7 small steps · Runs free on your laptop · Matches Chapter 01 in the book
 
-**Labels:** Runs free on your laptop
+> **Core idea:** A program is a list of small steps. The computer does exactly what you type.
 
----
+**Before you start:** open [START-HERE.md](../START-HERE.md), and watch the setup video for your computer.
+Type every command exactly as written.
 
-## The big idea (in plain words)
+## The story
 
 Think of the computer as a friend who only does *exactly* what you tell it — no more, no
 less. To give it instructions, you need three things:
@@ -19,12 +19,29 @@ less. To give it instructions, you need three things:
 In this chapter you'll install those three, then write your very first program: one that makes
 the computer say hello to you. That's it. Small on purpose.
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** set up your tools. It's station 1 of 6 on the way to the bank.
 
-- **Python** — the language we write programs in.
-- **VS Code** — the app where we write our code.
-- **Terminal** — a text window where you type commands instead of clicking buttons.
-- **Run** — to make the computer actually *do* what your program says.
+```text
+[SET UP] -> first try -> judge fairly -> keep notes -> front desk -> pack it
+```
+
+**Three steps today:**
+
+1. **Install** three tools: Python, VS Code and Git
+2. **Write** three lines of code
+3. **Run** them, and read your own name
+
+## Your path
+
+| Step | What you do |
+|:-:|---|
+| 1 | Install Python |
+| 2 | Install VS Code (your writing app) |
+| 3 | Find your Terminal |
+| 4 | Install Git (saves your work safely) |
+| 5 | Make a folder for this chapter |
+| 6 | Write your first program |
+| 7 | Run it |
 
 ## What you will build
 
@@ -36,6 +53,24 @@ Let's build something real.
 ```
 
 (You'll use your own name instead of Sam.)
+
+---
+
+## New words
+
+| Word | Plain words |
+|---|---|
+| **Python** | The language we write programs in. |
+| **Terminal** | A text window where you type commands instead of clicking buttons. |
+| **Run** | To make the computer actually *do* what your program says. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **VS Code** — the app where we write our code.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
 
@@ -142,6 +177,8 @@ cd hello-project
 
 ### Step 7 — Run it
 
+**Guess first:** what will the first line on your screen say?
+
 In the terminal (make sure you're inside `hello-project`), type:
 
 ```bash
@@ -161,23 +198,44 @@ small steps exactly like this one: make a file, write code, save, run it.
 
 ---
 
-## Try it yourself (mini challenges)
+## Break it, then fix it
+
+In `hello.py`, delete the last quotation mark in line 1, so it says `name = "Sam`. Save, and run it again.
+
+**You should see** the line that broke, and what's wrong with it:
+
+```text
+    name = "Sam
+           ^
+SyntaxError: unterminated string literal (detected at line 1)
+```
+
+"Unterminated string" means "you opened a quote and never closed it". Put the mark back, save, and run it. **An error is a
+note, not a failure.** Read the last line first.
+
+## Lab
+
+**Your job:** make the program yours.
 
 - **Change the name.** Put your best friend's name in the box and run it again.
 - **Add a third line.** Make it print your favorite food. (Hint: copy a `print(...)` line.)
 - **Break it on purpose.** Delete one of the quotation marks and run it. Read the error.
   Then put the mark back. Seeing errors — and fixing them — is a normal part of coding.
 
-## If something breaks
+## Checkpoint
 
-- **`python3.13: command not found` (or `py` not found on Windows)** → Python 3.13 isn't installed,
-  or the terminal was open before you installed it. Close and reopen the terminal; if that doesn't
-  help, redo Step 1.
-- **`can't open file 'hello.py'`** → You're not in the right folder. Type `cd hello-project`
-  first, or check the file is really named `hello.py` (not `hello.py.txt`).
-- **`SyntaxError`** → A typo. Most often a missing quote `"` or parenthesis `)`. Compare your
-  three lines to the example, character by character.
-- **Nothing prints** → Make sure you *saved* the file before running it.
+Run `hello.py` once more.
+
+**You should see** your own name, and at least one line you wrote yourself.
+
+## Stuck?
+
+| You see | What it means, and what to do |
+|---|---|
+| `python3.13: command not found` (or `py` not found on Windows) | Python 3.13 isn't installed, or the terminal was open before you installed it. Close and reopen the terminal; if that doesn't help, redo Step 1. |
+| `can't open file 'hello.py'` | You're not in the right folder. Type `cd hello-project` first, or check the file is really named `hello.py` (not `hello.py.txt`). |
+| `SyntaxError` | A typo. Most often a missing quote `"` or parenthesis `)`. Compare your three lines to the example, character by character. |
+| Nothing prints | Make sure you *saved* the file before running it. |
 
 ### Windows install help
 
@@ -209,6 +267,21 @@ In **Git Bash** (prompt ends in `$`), use `rm -rf venv` for the second line and
 
 When it says `READY`, run the chapter's `python -m pip install` line again.
 
+## Self-check
+
+1. You changed the file, but the screen shows the old words. What did you forget?
+2. What does `print` do?
+
+<details><summary>Answers</summary>
+
+1. To save the file. The computer runs the saved version.
+2. It shows words on the screen.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "A program is..."
+
 ## What you just learned
 
 - You installed the three core tools every developer uses: **Python**, **VS Code**, and
@@ -218,7 +291,13 @@ When it says `READY`, run the chapter's `python -m pip install` line again.
 - You learned that **variables** are labeled boxes and `print` shows things on screen.
 - You learned that **errors are normal** and tell you what to fix.
 
-## Where to next
+## Your win
 
-[Chapter 02 — Your very first tiny AI experiment](../chapter-02-data). You'll make the
-computer *learn from examples* for the first time.
+**You wrote a program, and it knows your name.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 02: Your First Tiny AI Experiment](../chapter-02-data/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

@@ -1,17 +1,58 @@
-# Chapter 11 — The Health Monitor: measure it, promise it, alarm on it (Observability)
+# Chapter 11: The Health Monitor (Observability)
 
-> Matches **Chapter 11** in the book. Block **5 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.11.0`. Adds vital signs to the fraud API from
-> [Chapter 09](../chapter-09-cicd) and runs on the [Chapter 10](../chapter-10-kubernetes) platform.
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
+> **Core idea:** Make a promise you can measure.
+
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** Which check decides if a copy gets visitors? *(Readiness.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
+
+Matches **Chapter 11** in the book. Block **5 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.11.0`. Adds vital signs to the fraud API from [Chapter 09](../chapter-09-cicd) and runs on the [Chapter 10](../chapter-10-kubernetes) platform.
+
+## The story
+
+Kubernetes (Chapter 10) restarts a teller who **stops answering**. But a teller can answer
+*slowly*, or *wrongly*, and Kubernetes won't notice. Your customers will.
+
+A hospital monitor shows a few **vital signs** (pulse, blood pressure) and beeps when one leaves
+a safe range. A service has four vital signs, called the **golden signals**:
+
+| Signal | Question | Metric in this chapter |
+|---|---|---|
+| Traffic | How many customers? | `http_requests_total` |
+| Errors | How many got an error? | `http_requests_total{status=~"5.."}` |
+| Latency | How long did they wait? | `http_request_duration_seconds` |
+| Saturation | How full is the teller? | CPU and memory from Kubernetes |
+
+Then you make a **promise** you can measure: *"99.5% of fraud checks succeed, and 99.5% answer in
+under 300 ms."* That's an **SLO**. The 0.5% you're allowed to miss is your **error budget**. The
+alarm doesn't fire on "CPU is high"; it fires when you're **burning the budget too fast**.
+
+```text
+ fraud-api ──/metrics──▶ Prometheus ──rules──▶ SLIs (error %, slow %) ──▶ burn-rate alerts ──▶ Alertmanager
+     │                        └──────────────▶ Grafana dashboard
+     └──traces (OTLP)──▶ Jaeger (one request, step by step)
+```
+
+**Your station:** listen to its pulse. It's block 5 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
+
+**Three steps today:**
+
+1. **Watch** four vital signs
+2. **Promise** a number: 99.5% succeed
+3. **Break** it, and wait for the alarm
+
+## Your path
+
+| Stage | Cost |
 |---|---|
 | 1. Build it locally | **Runs free on your laptop** |
 | 2. Make it cloud-ready | **Runs free on your laptop** |
 | 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
 | 4. Harden it | **Needs an account that may cost money** |
 
----
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
 
 ## The finished thing
 
@@ -42,67 +83,30 @@ THE FRAUD-CHECK BANK                     blocks built: 5 of 12
   [12 Night guard] ...................... next
 ```
 
-## The big idea (in plain words)
+---
 
-Kubernetes (Chapter 10) restarts a teller who **stops answering**. But a teller can answer
-*slowly*, or *wrongly*, and Kubernetes won't notice. Your customers will.
+## New words
 
-A hospital monitor shows a few **vital signs** (pulse, blood pressure) and beeps when one leaves
-a safe range. A service has four vital signs, called the **golden signals**:
+| Word | Plain words |
+|---|---|
+| **Metric / counter / histogram** | A number over time / one that only goes up / one that sorts values into buckets (for latency). |
+| **SLI / SLO / error budget** | The measurement / the promise / what you may miss. |
+| **Burn rate** | How fast the budget is being used (1× = exactly on budget for the month). |
 
-| Signal | Question | Metric in this chapter |
-|---|---|---|
-| Traffic | How many customers? | `http_requests_total` |
-| Errors | How many got an error? | `http_requests_total{status=~"5.."}` |
-| Latency | How long did they wait? | `http_request_duration_seconds` |
-| Saturation | How full is the teller? | CPU and memory from Kubernetes |
-
-Then you make a **promise** you can measure: *"99.5% of fraud checks succeed, and 99.5% answer in
-under 300 ms."* That's an **SLO**. The 0.5% you're allowed to miss is your **error budget**. The
-alarm doesn't fire on "CPU is high"; it fires when you're **burning the budget too fast**.
-
-```text
- fraud-api ──/metrics──▶ Prometheus ──rules──▶ SLIs (error %, slow %) ──▶ burn-rate alerts ──▶ Alertmanager
-     │                        └──────────────▶ Grafana dashboard
-     └──traces (OTLP)──▶ Jaeger (one request, step by step)
-```
-
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+<details>
+<summary>More words, for later in this chapter</summary>
 
 - **Observability**: being able to tell what's happening inside from what it reports outside.
-- **Metric / counter / histogram**: a number over time / one that only goes up / one that sorts
-  values into buckets (for latency).
 - **Prometheus / PromQL / scrape**: the metrics database / its query language / reading `/metrics`.
 - **Grafana**: draws charts and dashboards from Prometheus.
 - **Trace / span**: the story of one request / one step in it. **OpenTelemetry (OTel)** is the standard.
-- **SLI / SLO / error budget**: the measurement / the promise / what you may miss.
-- **Burn rate**: how fast the budget is being used (1× = exactly on budget for the month).
 - **ServiceMonitor / PrometheusRule**: Kubernetes objects that tell Prometheus what to scrape / which rules to run.
 - **Cardinality**: how many different label combinations a metric has. Too many crashes Prometheus.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
-
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
 
 ## Stage 1 — Build it locally
 
@@ -159,6 +163,8 @@ SLO*. Find the red line on *Error ratio vs. SLO* (7.2%: the page threshold) and 
 
 **We do: follow one request.** Open Jaeger → Service **fraud-api** → *Find Traces*. Click one:
 `POST /predict` with two child steps, `validate` and `model.predict`, each with its own time.
+
+**Guess first:** 1 in 5 calls will fail. How long until the alarm fires?
 
 **You do: break it, watch it, fix it.**
 
@@ -419,12 +425,63 @@ make local-down                                       # Stage 1 containers
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+This chapter's lab *is* the break. If you haven't yet, do it now:
+
+```bash
+make break
+make alerts      # wait about 3 minutes, and run it again
+```
+
+**You should see** `firing   FraudApiErrorBudgetFastBurn`. The app still answers most calls. A simple "is it up?" check would
+say all is well. Now fix it: `make fix`. Give it 5 minutes, and the alarm goes quiet.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **Add a business SLO.** Write a rule that alerts when more than 30% of predictions are `FRAUD`
    for 15 minutes (a sign the model or the data changed: Chapter 13's topic). Add a promtool test.
 2. **Cardinality attack.** Why would `route=request.path` be dangerous? Prove the test catches it.
 3. **Trace a slow call.** `make slow`, then find the slowest trace in Jaeger. Which span is slow?
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make break` then `make alerts` | `firing FraudApiErrorBudgetFastBurn` within ~3 minutes |
+| 2 | `make check` | `30 passed`, promtool `SUCCESS`, `Stage 2 checks: GREEN` |
+| 3 | `make test` | `Prometheus is collecting metrics-api` and the rules listed |
+| 4 | `make drill` then `make alerts-cloud` | `firing FraudApiErrorBudgetFastBurn` |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| Grafana panels say *No data* | Prometheus **Status → Targets**: `metrics-api` must be UP. Wait 30 s after `make local`. |
+| `rules.generated.yaml is out of date` | You edited `slo-rules.yaml`. Run `make rules`. |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Why not sound the alarm when the CPU is busy?
+2. Why test an alarm with made-up numbers?
+
+<details><summary>Answers</summary>
+
+1. A busy CPU may hurt nobody. The alarm is for customers who get errors.
+2. So you know it works before a real outage.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "An error budget is..."
 
 ## What you just learned
 
@@ -437,7 +494,13 @@ make local-down                                       # Stage 1 containers
 
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
-## Where to next
+## Your win
 
-[Chapter 12 — The Night Guard](../chapter-12-aiops): a robot that reads these numbers, spots
-trouble coming, and takes small, safe actions by itself, with a human-sized off switch.
+**The alarm rings before your customers call.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 12: The Night Guard (AIOps)](../chapter-12-aiops/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

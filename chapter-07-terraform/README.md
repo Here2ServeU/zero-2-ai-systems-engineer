@@ -1,18 +1,62 @@
-# Chapter 07 — The Blueprint Office: build servers from files (Terraform)
+# Chapter 07: The Blueprint Office (Terraform)
 
-> Matches **Chapter 07** in the book. Block **1 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.7.0`.
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
+> **Core idea:** Write it down once. Build it the same way every time.
+
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** What does `-p 5000:5000` do? *(It joins a window on your computer to a window in the box.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
+
+Matches **Chapter 07** in the book. Block **1 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.7.0`.
+
+## The story
+
+Before anyone builds a bank, an architect draws a **blueprint**. Builders follow it exactly. If
+the bank burns down, the same blueprint builds the same bank again.
+
+**Terraform** is a blueprint tool for computers. You write down what you want ("one small
+Linux server, in Virginia, that runs my fraud API"), and Terraform builds it. Writing your setup
+down in files like this is called **Infrastructure as Code**.
+
+Why a file instead of clicking buttons on a website?
+
+- **It repeats exactly.** Same file tomorrow, same result.
+- **It shows what exists.** Anyone can read the file.
+- **It cleans up.** One command deletes everything the file built.
+
+You will learn it in four stages, the same four stages every chapter from now on uses:
+
+| Stage | Question | Where | Cost |
+|---|---|---|---|
+| 1. Build it locally | Can Terraform build my app at all? | Docker on your laptop | Free |
+| 2. Make it cloud-ready | Is my blueprint safe, tested, reusable? | Your laptop | Free |
+| 3. Ship it | Does it build a real server? | **AWS** (Azure or Google Cloud as alternatives) | Cents per hour* |
+| 4. Harden it | Would a company trust it? | AWS | Cents per hour* |
+
+Numbers marked `*` are estimates written down when this chapter was built. See
+[docs/cost.md](docs/cost.md).
+
+**Your station:** draw the blueprint. It's block 1 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
+
+**Three steps today:**
+
+1. **Preview** with `terraform plan`
+2. **Build** with `terraform apply`
+3. **Clean up** with `terraform destroy`
+
+## Your path
+
+| Stage | Cost |
 |---|---|
 | 1. Build it locally | **Runs free on your laptop** |
 | 2. Make it cloud-ready | **Runs free on your laptop** |
 | 3. Ship it | **Needs an account that may cost money** · Easier with a helper the first time |
 | 4. Harden it | **Needs an account that may cost money** |
 
----
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
 
-## The finished thing (what you'll have at the end)
+## The finished thing
 
 Your fraud API from Chapter 06, running on a real server in AWS. You didn't click anything to
 build it. You wrote a file, and one command built it:
@@ -40,47 +84,30 @@ THE FRAUD-CHECK BANK                     blocks built: 1 of 12
   [09 Robot inspector] .................. later
 ```
 
-## The big idea (in plain words)
+---
 
-Before anyone builds a bank, an architect draws a **blueprint**. Builders follow it exactly. If
-the bank burns down, the same blueprint builds the same bank again.
+## New words
 
-**Terraform** is a blueprint tool for computers. You write down what you want ("one small
-Linux server, in Virginia, that runs my fraud API"), and Terraform builds it. Writing your setup
-down in files like this is called **Infrastructure as Code**.
+| Word | Plain words |
+|---|---|
+| **Terraform** | The tool that reads those files and builds what they describe. **OpenTofu** is its open-source twin and works with the same files. |
+| **Resource** | One thing Terraform builds (a container, a server, a firewall). |
+| **State** | Terraform's notebook of what it has built, so it knows what to change or delete. |
 
-Why a file instead of clicking buttons on a website?
-
-- **It repeats exactly.** Same file tomorrow, same result.
-- **It shows what exists.** Anyone can read the file.
-- **It cleans up.** One command deletes everything the file built.
-
-You will learn it in four stages, the same four stages every chapter from now on uses:
-
-| Stage | Question | Where | Cost |
-|---|---|---|---|
-| 1. Build it locally | Can Terraform build my app at all? | Docker on your laptop | Free |
-| 2. Make it cloud-ready | Is my blueprint safe, tested, reusable? | Your laptop | Free |
-| 3. Ship it | Does it build a real server? | **AWS** (Azure or Google Cloud as alternatives) | Cents per hour* |
-| 4. Harden it | Would a company trust it? | AWS | Cents per hour* |
-
-Numbers marked `*` are estimates written down when this chapter was built. See
-[docs/cost.md](docs/cost.md).
-
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+<details>
+<summary>More words, for later in this chapter</summary>
 
 - **Infrastructure as Code (IaC)**: describing servers and settings in files instead of clicking.
-- **Terraform**: the tool that reads those files and builds what they describe. **OpenTofu** is its
-  open-source twin and works with the same files.
 - **Provider**: a plugin that lets Terraform talk to one platform (Docker, AWS, Azure, Google Cloud).
-- **Resource**: one thing Terraform builds (a container, a server, a firewall).
 - **Variable**: a setting you can change without editing the blueprint.
 - **Module**: a reusable blueprint, like a standard floor plan you use in many buildings.
-- **State**: Terraform's notebook of what it has built, so it knows what to change or delete.
 - **Plan / Apply / Destroy**: preview the changes / make them / delete everything.
 - **EC2 instance**: one rented server in AWS.
 - **IAM role**: a badge a server wears that says what it is allowed to do.
 - **SSM Session Manager**: a way to open a shell on an AWS server without SSH or keys.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ## Money and safety: read this before Stage 3
 
@@ -95,28 +122,6 @@ Stages 1 and 2 cost nothing. Stages 3 and 4 use a real cloud account.
   creates an access key at all.
 
 ---
-
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
 
 ## Stage 1 — Build it locally
 
@@ -203,6 +208,8 @@ This one runs the container. `docker_image.fraud_api.image_id` means "the image 
 built". Terraform sees that link and builds the image first.
 
 `outputs.tf` prints the URL when Terraform finishes.
+
+**Guess first:** how many things will the plan add?
 
 **3. Do it by hand first.** These are the commands `make local` runs (plus `plan`, so you can
 preview before you build):
@@ -655,7 +662,22 @@ wake up?*
 
 ---
 
-## Try it yourself (mini challenges)
+## Break it, then fix it
+
+Tests protect your rules. Break one, and see. In
+`stage-2-cloud-ready/modules/app-server/tests/app_server.tftest.hcl`, change `http_tokens == "required"` to
+`http_tokens == "optional"`. Then run:
+
+```bash
+make check
+```
+
+**You should see** a test fail, and the line that failed. The blueprint is still safe. The test no longer agrees with it. Put
+`"required"` back, and run `make check` until it says `GREEN`.
+
+## Lab
+
+**Your job:** make it yours.
 
 Run `make down` after each one.
 
@@ -667,6 +689,43 @@ Run `make down` after each one.
    and replace the placeholder comment.
 4. **Think it through.** You left the Stage 3 server running for a month. Use
    [docs/cost.md](docs/cost.md): what would it cost, and which safety net warns you first?
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make local` | `PASS: /health answered` and `PASS: /predict answered` |
+| 2 | `make check` | `4 passed, 0 failed` and `Stage 2 checks: GREEN` |
+| 3 | `make ship CLOUD=aws` | `Apply complete!` then two `PASS` lines |
+| 4 | `make harden` | Three alarms listed in `alarm_names`, all in state **OK** in CloudWatch |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `Cannot connect to the Docker daemon` | Start Docker Desktop and wait for it to say *running*. |
+| `Unable to locate credentials` | New terminal: `export AWS_PROFILE=zero2ai-tf`; expired: `aws login --profile zero2ai`. |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Which command shows what Terraform would do, without changing anything?
+2. Name two safe defaults that every server gets.
+
+<details><summary>Answers</summary>
+
+1. `terraform plan`.
+2. Any two: no SSH, IMDSv2, an encrypted disk, a role with few permissions.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "A blueprint is better than clicking because..."
 
 ## What you just learned
 
@@ -683,7 +742,13 @@ Run `make down` after each one.
 **Docs for this chapter:** [build-along sheet](docs/build-along.md) ·
 [decisions (ADRs)](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
-## Where to next
+## Your win
 
-[Chapter 08 — The Neighborhood and the Front Door](../chapter-08-cloud): your own private network,
-a load balancer, and several servers across data centers, so one failure doesn't take the API down.
+**One file builds your server, and one command removes it.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 08: The Neighborhood and the Front Door (VPC + Load Balancer)](../chapter-08-cloud/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

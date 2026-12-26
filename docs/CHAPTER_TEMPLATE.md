@@ -1,4 +1,22 @@
-# Chapter Template (Chapters 07–18)
+# Chapter template
+
+## The page, for every chapter (01–18)
+
+The order is the same as in Python for AI/ML Systems:
+
+1. Title, one line of facts, and the **core idea** in one sentence
+2. **Before you start**, and **Remember this?** with one question from the chapter before
+3. **The story**, **Your station**, and **Three steps today**
+4. **Your path**, and what you'll build
+5. **New words**: three in the table. The others go under "for later"
+6. The steps (01–06) or the four stages (07–18), with a **Guess first** before a run
+7. **Break it, then fix it**: one safe break, what you'll see, and how to undo it
+8. **Lab**, **Checkpoint**, **Stuck?**, **Self-check**, **Teach it back**, **Your win**
+
+Keep the `### Step N` and `## Stage N` headings as they are. Other pages link to them. Run every command before you write
+down what it prints.
+
+## Chapters 07–18
 
 Every chapter from 07 on uses the same layout and the same four stages, so you always know
 where you are and what comes next.

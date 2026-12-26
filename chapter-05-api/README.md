@@ -1,12 +1,14 @@
-# Chapter 05 — Let other programs talk to your model
+# Chapter 05: Let Other Programs Talk to Your Model
 
-> Matches **Chapter 05** in the book. The runnable scripts for this chapter are in this folder.
+6 small steps · Runs free on your laptop · Needs the internet · Matches Chapter 05 in the book
 
-**Labels:** Runs free on your laptop · Needs the internet
+> **Core idea:** One question in, one answer out.
 
----
+**Before you start:** open your terminal, and go to the course folder, `zero-2-ai-systems-engineer`.
+**Remember this?** Which three things does MLflow save for each run? *(The settings, the scores, and the model.)*
+Type every command exactly as written.
 
-## The big idea (in plain words)
+## The story
 
 So far, your fraud-spotting model only works when *you* run it by hand. But what if another
 program — a website, a phone app, a bank's system — wanted to ask it "is this payment fraud?"
@@ -17,23 +19,56 @@ going to build a front desk for your model. Other programs walk up (over the int
 question, and get an answer back. The fancy name for this front desk is an **API**, and we'll
 build it with a small, friendly tool called **Flask**.
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** open the front desk. It's station 5 of 6 on the way to the bank.
 
-- **API** — a doorway that lets one program ask another program for something.
-- **Endpoint** — one specific door of an API, like `/predict` ("is this fraud?") or `/health`
-  ("are you okay?").
-- **Flask** — a small Python helper for building the front desk.
-- **Request** — a message sent *to* the front desk asking it to do something.
-- **Response** — the answer the front desk sends back.
-- **JSON** — a simple, tidy text format for sending data between programs.
-- **curl** — a command-line tool that lets you knock on an API's door from the terminal.
-- **Port** — a numbered "window" on a computer that programs use to talk. We use window `5000`.
+```text
+set up -> first try -> judge fairly -> keep notes -> [FRONT DESK] -> pack it
+```
+
+**Three steps today:**
+
+1. **Start** the desk in one terminal
+2. **Knock** from a second terminal
+3. **Send** a payment, and read the answer
+
+## Your path
+
+| Step | What you do |
+|:-:|---|
+| 1 | Get the code and open it |
+| 2 | Make a clean toolbox (virtual environment) and install the helpers |
+| 3 | Start the front desk (TERMINAL 1) |
+| 4 | Open a SECOND terminal |
+| 5 | Knock on the easy doors first (TERMINAL 2) |
+| 6 | Send a payment and get a fraud answer (TERMINAL 2) |
 
 ## What you will build
 
 A small web service (a "front desk") that other programs can talk to. You'll start it, then
 send it a pretend payment and watch it answer **FRAUD** or **LEGIT** — all from your own
 laptop.
+
+---
+
+## New words
+
+| Word | Plain words |
+|---|---|
+| **API** | A doorway that lets one program ask another program for something. |
+| **Endpoint** | One specific door of an API, like `/predict` ("is this fraud?") or `/health` ("are you okay?"). |
+| **JSON** | A simple, tidy text format for sending data between programs. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **Flask** — a small Python helper for building the front desk.
+- **Request** — a message sent *to* the front desk asking it to do something.
+- **Response** — the answer the front desk sends back.
+- **curl** — a command-line tool that lets you knock on an API's door from the terminal.
+- **Port** — a numbered "window" on a computer that programs use to talk. We use window `5000`.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
 
@@ -165,6 +200,8 @@ curl http://localhost:5000/info
 
 ### Step 6 — Send a payment and get a fraud answer (TERMINAL 2)
 
+**Guess first:** $950 at 3 in the morning. FRAUD or LEGIT?
+
 Now the real thing. Still in your **second** terminal, send a pretend payment to `/predict`:
 
 **Mac / Linux / Windows Git Bash:**
@@ -205,7 +242,35 @@ is how a real website or app would use your fraud detector.
 
 ---
 
-## Try it yourself (mini challenges)
+## Break it, then fix it
+
+Send a payment at hour 99. There's no such hour. In Terminal 2:
+
+**Mac / Linux:**
+
+```bash
+curl -X POST http://localhost:5000/predict -H 'Content-Type: application/json' \
+  -d '{"amount":950,"hour":99,"is_weekend":0,"amount_vs_avg":4.7,"is_large_txn":1,"is_late_night":1,"merch_txn_ct":2}'
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$payment = '{"amount":950,"hour":99,"is_weekend":0,"amount_vs_avg":4.7,"is_large_txn":1,"is_late_night":1,"merch_txn_ct":2}'
+$payment | curl.exe -X POST http://localhost:5000/predict -H "Content-Type: application/json" -d "@-"
+```
+
+**You should see:**
+
+```text
+{"details":["hour must be 0-23"],"error":"Validation failed",...}
+```
+
+The desk didn't crash, and it didn't guess. It said what was wrong. Send it again with `"hour":3`.
+
+## Lab
+
+**Your job:** ask the desk new questions.
 
 - **Make it say LEGIT.** Send a different payment: a small `amount` like `20`, at `hour`
   `14` (2 p.m.), `is_late_night` `0`, `is_large_txn` `0`. Watch the label flip to **LEGIT**.
@@ -216,24 +281,37 @@ is how a real website or app would use your fraud detector.
 - **Visit `/info` again** after a few `/predict` calls, and peek at **Terminal 1**: every
   request you sent was written in the logbook with its ticket number.
 
-## If something breaks
+## Checkpoint
 
-- **"Address already in use" / "port 5000 in use"** → Something is already using window 5000.
-  Stop the old server (go to the terminal running it and press **Ctrl+C**), or close any other
-  copy of `api.py` you started, then run Step 3 again.
-- **`curl: (7) Failed to connect ... Connection refused`** → The front desk isn't running.
-  Check that **Terminal 1** still shows `Running on http://0.0.0.0:5000`. If it stopped or you
-  closed it, start it again with Step 3.
-- **Your `curl` command looks stuck / nothing happens** → You probably typed `curl` in the
-  *same* terminal that's running the server. Open a **second** terminal (Step 4) and run `curl`
-  there.
-- **`command not found: curl`** → Most Macs and Linux have curl already. On Windows, type
-  `curl.exe` in **PowerShell** (Windows 10 and 11 include it).
-- **`Cannot bind parameter 'Headers'` or `Body must be JSON` (Windows)** → You used the Mac / Linux
-  command. Use the PowerShell version in Step 6.
-- **`ModuleNotFoundError: No module named 'flask'`** → You skipped the toolbox or the install.
-  Turn the toolbox on (`source venv/bin/activate`, or `.\venv\Scripts\Activate.ps1` on Windows), then
-  run `python -m pip install -r requirements.txt` again (Step 2).
+Send a small payment: `amount` 20, `hour` 14, `is_large_txn` 0, `is_late_night` 0. Leave the rest.
+
+**You should see** `"label":"LEGIT"`.
+
+## Stuck?
+
+| You see | What it means, and what to do |
+|---|---|
+| "Address already in use" / "port 5000 in use" | Something is already using window 5000. Stop the old server (go to the terminal running it and press **Ctrl+C**), or close any other copy of `api.py` you started, then run Step 3 again. |
+| `curl: (7) Failed to connect ... Connection refused` | The front desk isn't running. Check that **Terminal 1** still shows `Running on http://0.0.0.0:5000`. If it stopped or you closed it, start it again with Step 3. |
+| Your `curl` command looks stuck / nothing happens | You probably typed `curl` in the *same* terminal that's running the server. Open a **second** terminal (Step 4) and run `curl` there. |
+| `command not found: curl` | Most Macs and Linux have curl already. On Windows, type `curl.exe` in **PowerShell** (Windows 10 and 11 include it). |
+| `Cannot bind parameter 'Headers'` or `Body must be JSON` (Windows) | You used the Mac / Linux command. Use the PowerShell version in Step 6. |
+| `ModuleNotFoundError: No module named 'flask'` | You skipped the toolbox or the install. Turn the toolbox on (`source venv/bin/activate`, or `.\venv\Scripts\Activate.ps1` on Windows), then run `python -m pip install -r requirements.txt` again (Step 2). |
+
+## Self-check
+
+1. Why do you need two terminals?
+2. What should an API do with a bad request?
+
+<details><summary>Answers</summary>
+
+1. The desk uses the first one. You ask from the second one.
+2. Refuse it, and say what's wrong.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "An API is like a front desk because..."
 
 ## What you just learned
 
@@ -245,7 +323,13 @@ is how a real website or app would use your fraud detector.
 - A running server needs **one terminal to itself**; you talk to it from a **second** terminal.
 - A good front desk **checks every request** and answers politely even when something's wrong.
 
-## Where to next
+## Your win
 
-[Chapter 06 — Pack your program into a box (Docker)](../chapter-06-docker). You'll wrap this
-exact front desk into a "lunchbox" so it runs the same on any computer.
+**Any program can ask your model a question.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 06: Pack Your Program into a Box (Docker)](../chapter-06-docker/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.
