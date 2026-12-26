@@ -1,13 +1,14 @@
-# Chapter 03: Teach the computer to spot trouble
+# Chapter 03: Teach the Computer to Spot Trouble
 
-> Matches **Chapter 03** in the book. Two real detectors, two different ways of learning.
-> The runnable scripts for this chapter are in this folder.
+6 small steps · Runs free on your laptop · Matches Chapter 03 in the book
 
-**Labels:** Runs free on your laptop
+> **Core idea:** Count what it missed, not only what it got right.
 
----
+**Before you start:** open your terminal, and go to the course folder, `zero-2-ai-systems-engineer`.
+**Remember this?** A model is 97% right, and its recall is 0. What did it miss? *(All the fraud.)*
+Type every command exactly as written.
 
-## The big idea (in plain words)
+## The story
 
 In Chapter 02 you taught the computer to spot fake purchases from labeled examples. Now we'll
 do two grown-up versions of that idea.
@@ -21,14 +22,28 @@ computer which readings are bad. It just looks at thousands of patient measureme
 out the few that don't fit the crowd; like a teacher noticing the one student acting unlike
 everyone else, without being told who to watch.
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** judge it fairly. It's station 3 of 6 on the way to the bank.
 
-- **Anomaly**: something that doesn't fit the normal pattern; an oddity worth a closer look.
-- **Supervised learning**: learning from examples that already have the right answer (which were fraud).
-- **Unsupervised learning**: learning with *no* answers given; the computer finds odd ones on its own.
-- **Confusion matrix**: a small grid that shows what the model caught, missed, and falsely flagged.
-- **False negative**: real fraud the model *missed*. The dangerous error.
-- **Isolation Forest**: the anomaly-finder we use; it fences off odd points with just a few cuts.
+```text
+set up -> first try -> [JUDGE FAIRLY] -> keep notes -> front desk -> pack it
+```
+
+**Three steps today:**
+
+1. **Read** a report card: caught, missed, false alarms
+2. **Find** odd readings with no answers given
+3. **Say** which mistake costs the most
+
+## Your path
+
+| Step | What you do |
+|:-:|---|
+| 1 | Go to this chapter's project folder |
+| 2 | Make a clean toolbox just for this project |
+| 3 | Install the three helpers |
+| 4 | Make the pretend pile of bank purchases |
+| 5 | Run the fraud detector and read its report card |
+| 6 | Find the weird hospital readings (no answers given) |
 
 ## What you will build
 
@@ -36,11 +51,11 @@ Two programs. One reads 2,000 pretend bank purchases and prints a fraud report c
 invents 1,500 pretend patient readings and finds the weird ones by itself. You'll see roughly:
 
 ```
-2000 transactions, 41 fraud
-Accuracy: 0.998
+2000 transactions, 10 fraud
+Accuracy: 1.000
 ... (a report card with Legitimate and Fraud rows) ...
-True Positives (fraud caught): 7
-False Negatives (fraud missed): 1
+True Positives (fraud caught): 2
+False Negatives (fraud missed): 0
 False Positives (false alarms): 0
 
 Normal: 1440
@@ -48,6 +63,26 @@ Anomalies: 60 (4.0%)
 ```
 
 (Your exact numbers may differ a little; that's normal.)
+
+---
+
+## New words
+
+| Word | Plain words |
+|---|---|
+| **Anomaly** | Something that doesn't fit the normal pattern; an oddity worth a closer look. |
+| **Confusion matrix** | A small grid that shows what the model caught, missed, and falsely flagged. |
+| **False negative** | Real fraud the model *missed*. The dangerous error. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **Supervised learning**: learning from examples that already have the right answer (which were fraud).
+- **Unsupervised learning**: learning with *no* answers given; the computer finds odd ones on its own.
+- **Isolation Forest**: the anomaly-finder we use; it fences off odd points with just a few cuts.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
 
@@ -172,7 +207,11 @@ three counts (fraud caught, fraud missed, false alarms).
 > money lost. A false alarm just means one extra phone call. So we care most about keeping
 > false negatives low.
 
+> **A perfect score?** Look at how small the quiz is: only 2 frauds. Two right answers don't prove much.
+
 ### Step 6: Find the weird hospital readings (no answers given)
+
+**Guess first:** 50 patients have strange readings. How many will the finder point at?
 
 ```bash
 python src/anomaly_detection.py
@@ -210,31 +249,66 @@ Anomalies: 60 (4.0%)
 
 ---
 
-## Try it yourself (mini challenges)
+## Break it, then fix it
 
-- **Make fraud rarer.** In `create_fintech_data.py`, change `amounts>600` to `amounts>900`,
-  rerun Steps 4 and 5, and watch the "fraud missed" count. Rarer fraud is harder to catch.
-- **Loosen the detective.** In `fraud_detection.py`, change `max_depth=6` to `max_depth=2`.
-  Rerun it. Does it miss more fraud (more false negatives)?
+In `src/fraud_detection.py`, change `max_depth=6` to `max_depth=1`, and run it:
+
+```bash
+python src/fraud_detection.py
+```
+
+**You should see** this at the end:
+
+```text
+True Positives (fraud caught): 0
+False Negatives (fraud missed): 2
+```
+
+The accuracy still looks fine. The bank still loses the money. Change it back to `6`, and run it again: caught 2, missed 0.
+(Long yellow warnings are fine.)
+
+## Lab
+
+**Your job:** make each detector's job harder.
+
+- **Make fraud rarer.** In `create_fintech_data.py`, change `amounts>600` to `amounts>700`,
+  and rerun Steps 4 and 5. Now there are 5 frauds, and only 1 in the quiz. Would you trust a grade from one question?
 - **Expect more oddities.** In `anomaly_detection.py`, change `contamination=0.04` to `0.10`.
   Rerun it. The "Anomalies" count should jump: you told it to expect more.
-- **Hide more weirdos.** In `anomaly_detection.py`, change the secret `50` (in the
-  `np.random.choice(n, 50, ...)` line) to `150`, rerun, and see if the finder notices.
+- **Hide more weirdos.** In `anomaly_detection.py`, change `50` to `150` in all three
+  lines that have it (`idx`, `hr` and `bp`), and rerun. It still says 60. Why? You told it to expect 4%, so it stops there.
 
-## If something breaks
+## Checkpoint
 
-- **`Encountered error while generating package metadata` (pandas)** → Your Python is too new, too
-  old, 32-bit or ARM, so nothing was installed. See the [Windows install help](../chapter-01-setup/README.md#windows-install-help).
-- **`No module named pandas` (or sklearn / numpy)** → Your toolbox isn't on, or helpers aren't
-  installed. Confirm your prompt shows `(venv)`, then redo Step 2 and Step 3.
-- **`No such file or directory: '../data/fintech_transactions.csv'`** → You ran
-  `fraud_detection.py` before making the data. Run `python src/create_fintech_data.py` first (Step 4).
-- **`can't open file 'src/...'`** → You're in the wrong folder. Make sure you did
-  `cd chapter-03-models` (Step 1). Type `ls` to confirm you see the `src` folder.
-- **The report card looks confusing** → That's expected at first. Just focus on the three plain
-  lines below it: fraud caught, fraud missed, false alarms.
-- **Anomaly count is exactly what you set (around 4%)** → That's by design. `contamination`
-  tells the robot roughly how many odd ones to expect.
+Run `python src/fraud_detection.py` and `python src/anomaly_detection.py`.
+
+**You should see** `fraud missed: 0`, and `Anomalies: 60 (4.0%)`.
+
+## Stuck?
+
+| You see | What it means, and what to do |
+|---|---|
+| `Encountered error while generating package metadata` (pandas) | Your Python is too new, too old, 32-bit or ARM, so nothing was installed. See the [Windows install help](../chapter-01-setup/README.md#windows-install-help). |
+| `No module named pandas` (or sklearn / numpy) | Your toolbox isn't on, or helpers aren't installed. Confirm your prompt shows `(venv)`, then redo Step 2 and Step 3. |
+| `No such file or directory: '../data/fintech_transactions.csv'` | You ran `fraud_detection.py` before making the data. Run `python src/create_fintech_data.py` first (Step 4). |
+| `can't open file 'src/...'` | You're in the wrong folder. Make sure you did `cd chapter-03-models` (Step 1). Type `ls` to confirm you see the `src` folder. |
+| The report card looks confusing | That's expected at first. Just focus on the three plain lines below it: fraud caught, fraud missed, false alarms. |
+| Anomaly count is exactly what you set (around 4%) | That's by design. `contamination` tells the robot roughly how many odd ones to expect. |
+
+## Self-check
+
+1. Which mistake costs a bank more: a missed fraud, or a false alarm?
+2. What does the anomaly finder learn from, if nobody gives it answers?
+
+<details><summary>Answers</summary>
+
+1. A missed fraud. A false alarm is one extra phone call.
+2. The crowd. It points at readings that don't fit.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "A false negative is..."
 
 ## What you just learned
 
@@ -245,7 +319,13 @@ Anomalies: 60 (4.0%)
 - An **Isolation Forest** can spot **anomalies** without ever being told which are bad.
 - Scaling numbers first keeps big values from drowning out small ones.
 
-## Where to next
+## Your win
 
-[Chapter 04: Keep a tidy notebook of your experiments](../chapter-04-mlflow). You'll stop
-writing your scores in a file by hand and let a tool keep the notebook for you automatically.
+**You can read a model's report card.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 04: Keep a Tidy Notebook of Your Experiments](../chapter-04-mlflow/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

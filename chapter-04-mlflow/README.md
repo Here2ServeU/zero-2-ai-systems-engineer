@@ -1,13 +1,14 @@
-# Chapter 04 — Keep a tidy notebook of your experiments
+# Chapter 04: Keep a Tidy Notebook of Your Experiments
 
-> Matches **Chapter 04** in the book. Same training as before, but now the notebook writes itself.
-> The scripts for this chapter are in this folder.
+7 small steps · Runs free on your laptop · Matches Chapter 04 in the book
 
-**Labels:** Runs free on your laptop
+> **Core idea:** If you didn't write it down, you can't pick the best one.
 
----
+**Before you start:** open your terminal, and go to the course folder, `zero-2-ai-systems-engineer`.
+**Remember this?** What is a false negative? *(Real fraud that the model missed.)*
+Type every command exactly as written.
 
-## The big idea
+## The story
 
 Back in Chapter 02, you wrote your scores into a text file by hand, one line per run. That
 works, but it's easy to forget a line, mix up which settings gave which score, or lose track
@@ -26,27 +27,38 @@ do: catching bank fraud, spotting hospital patients who might come back too soon
 streaming subscribers who are about to quit. Same tool, three different problems. That's the
 whole point of learning it well here.
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** keep notes on every try. It's station 4 of 6 on the way to the bank.
 
-- **MLflow** — a tool that automatically keeps a tidy notebook of every experiment you run.
-- **Experiment tracking** — a fancy way of saying "keeping score" of your training runs.
-- **Hyperparameter** — a setting you choose *before* training (like how many questions the tree may ask).
-- **Model registry** — a "trophy shelf" where you store your best model under a name and version.
-- **MLflow UI** — a web page that shows all your tracked runs so you can compare them.
-- **Tag** — a sticky note you stick on a run to remember something about it later.
-- **Alias** — a nickname (like "Champion" or "Staging") you stick on a model version, so people
-  always know which one to use without remembering a long file path.
-- **Recall** — out of everything bad that really happened, how much did the model actually catch?
-- **AUC** — how good the model is at ranking risky things above safe things, not just guessing yes or no.
+```text
+set up -> first try -> judge fairly -> [KEEP NOTES] -> front desk -> pack it
+```
+
+**Three steps today:**
+
+1. **Run** three experiments
+2. **Compare** them on one page
+3. **Put** the winner on the shelf, with a name
+
+## Your path
+
+| Step | What you do |
+|:-:|---|
+| 1 | Go to this chapter's project folder |
+| 2 | Make a clean toolbox just for this project |
+| 3 | Install the helpers (now including MLflow) |
+| 4 | Make your practice data |
+| 5 | Run three experiments with different settings |
+| 6 | Open the notebook web page and compare |
+| 7 | Put the winner on the trophy shelf |
 
 ## What you will build
 
 You'll train the same fraud model three times, each time with different settings. MLflow
-records every run. You'll compare them in a web page, then pick the best one. Each run prints
+records every run. You'll compare them in a web page, then pick one. Each run prints
 one line:
 
 ```
-Recall: 0.800
+Recall: 1.000
 ```
 
 And after you crown the winner:
@@ -59,6 +71,29 @@ Registered version: 1
 
 Later in the chapter, you'll do this whole thing two more times, on two brand-new problems: a
 hospital dataset and a streaming-service dataset. Repeating it helps the pattern stick.
+
+---
+
+## New words
+
+| Word | Plain words |
+|---|---|
+| **Experiment tracking** | A fancy way of saying "keeping score" of your training runs. |
+| **Hyperparameter** | A setting you choose *before* training (like how many questions the tree may ask). |
+| **Model registry** | A "trophy shelf" where you store your best model under a name and version. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **MLflow** — a tool that automatically keeps a tidy notebook of every experiment you run.
+- **MLflow UI** — a web page that shows all your tracked runs so you can compare them.
+- **Tag** — a sticky note you stick on a run to remember something about it later.
+- **Alias** — a nickname (like "Champion" or "Staging") you stick on a model version, so people always know which one to use without remembering a long file path.
+- **Recall** — out of everything bad that really happened, how much did the model actually catch?
+- **AUC** — how good the model is at ranking risky things above safe things, not just guessing yes or no.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
 
@@ -153,6 +188,8 @@ now sits in this chapter's folder. The training script will read it.
 
 ### Step 5 — Run three experiments with different settings
 
+**Guess first:** will the deepest tree catch the most fraud?
+
 Each command trains the model once, using different **hyperparameters** (settings). MLflow
 records each run automatically. Run them one at a time:
 
@@ -162,7 +199,7 @@ python src/train_with_tracking.py --max_depth 8 --min_samples 5
 python src/train_with_tracking.py --max_depth 6 --criterion entropy
 ```
 
-**What you should see:** each command prints one line, like `Recall: 0.800`. You won't see the
+**What you should see:** each command prints one line, like `Recall: 1.000`. You won't see the
 scores written to a file — MLflow saved them for you behind the scenes.
 
 **What `train_with_tracking.py` does, in plain words** (open it in VS Code to follow along):
@@ -202,7 +239,7 @@ the moment you close the window.
 | --- | --- |
 | `--max_depth` | How many questions deep the tree can go before it must guess. A small number keeps things simple but might miss patterns. A big number can get too clever and start memorizing instead of learning. Default: `5`. |
 | `--min_samples` | The smallest group of purchases the tree is allowed to split into two smaller groups. A bigger number keeps the tree simpler and stops it from chasing tiny, one-off patterns. Default: `2`. |
-| `--criterion` | The rule the tree uses to pick its next question: `gini` (the default) or `entropy`. Both are different ways of asking "which question best separates the good stuff from the bad stuff?" They usually agree, but not always. Leaving this out defaults to `entropy` in this chapter's examples. |
+| `--criterion` | The rule the tree uses to pick its next question: `gini` (the default) or `entropy`. Both are different ways of asking "which question best separates the good stuff from the bad stuff?" They usually agree, but not always. Leave it out, and you get `gini`. |
 
 #### What the three runs are actually comparing
 
@@ -229,7 +266,8 @@ mlflow ui
 your web browser. You'll see your three runs listed.
 
 - Tick the boxes next to all three runs, then click **Compare**.
-- Look at the `recall` column to see which settings caught the most fraud.
+- Look at the `recall` column. All three say `1.000`, so it's a tie. Our pretend fraud follows one easy rule. When scores tie,
+  pick the simplest tree: the smallest `max_depth`.
 
 When you're done looking, go back to the terminal and press **Ctrl+C** to stop the web page.
 
@@ -262,102 +300,6 @@ Registered version: 1
    so on, each time you crown a new winner.
 
 ---
-
-## Try it yourself (mini challenges)
-
-- **Add a fourth try.** Run `python src/train_with_tracking.py --max_depth 10 --min_samples 10`,
-  then refresh the MLflow web page. A new run should appear.
-- **Change the deepest setting.** Try `--max_depth 1`. In the web page, does its recall drop
-  compared with the deeper trees?
-- **Crown a new winner.** After adding more tries, run `python src/register_best_model.py` again.
-  Watch the version number climb to `2`, `3`, and so on.
-- **Spot the columns.** In the Compare view, find the `max_depth`, `min_samples`, and
-  `recall` columns side by side. This is exactly the picture a hand-written log could never show
-  as clearly.
-
-## If something breaks
-
-- **`No such file or directory: ... data/transactions.csv`** → You haven't made the data yet.
-  Run Step 4 (`python src/generate_data.py`) first.
-- **`Encountered error while generating package metadata` (pandas)** → Your Python is too new, too
-  old, 32-bit or ARM, so nothing was installed. See the [Windows install help](../chapter-01-setup/README.md#windows-install-help).
-- **`No module named pandas`** → The install in Step 3 failed or the toolbox is off. Scroll up to the
-  first red error, fix that, then redo Step 3.
-- **`No module named mlflow`** → The Python you ran doesn't have MLflow. Check these in order:
-  1. Does your prompt show `(venv)`? If not, turn the toolbox on (Step 2).
-  2. Did you type `py src/...`? Type `python src/...` instead.
-  3. Still failing? Redo Step 3 in this chapter's toolbox. Each chapter has its own toolbox, so
-     installing helpers in Chapter 02 or 03 doesn't install MLflow here.
-- **`mlflow: command not found`** → Same fix: make sure `(venv)` is on, and that you ran the
-  `pip install` from Step 3.
-- **The web page won't open / "address already in use"** → Another MLflow page may still be
-  running. Find the old terminal and press **Ctrl+C**, or close that terminal, then try again.
-- **`register_best_model.py` errors about no runs** → You haven't trained anything yet. Run the
-  experiments in Step 5 first.
-- **`promote_model.py` says "No experiment named ... yet"** → You're either in the wrong folder,
-  or you haven't trained that lab's runs yet. Make sure your prompt shows `chapter-04-mlflow`,
-  then run that lab's training script first.
-- **`Error: No such command 'set-registered-model-alias'`** → That command doesn't exist in
-  MLflow. Nicknames can only be set from Python, which is exactly what `src/promote_model.py`
-  does for you. Use the one-line command from section 4.9.4 instead.
-- **A yellow `WARNING ... registering model based on models:/...` line appears** → Harmless.
-  Newer MLflow versions store models in a slightly different spot, and this note just says it
-  found yours. If the last three lines printed, it worked.
-
-### Nuclear option — rebuild your toolbox from scratch
-
-If your `venv` gets into a weird state (wrong Python version, half-installed packages, strange
-import errors that won't go away), the cleanest fix is to throw the whole `venv` away and build
-a fresh one. This turns off the broken environment, deletes it, builds a new one on **Python
-3.13**, upgrades `pip`, and reinstalls the three packages this chapter needs.
-
-**Windows (PowerShell):**
-
-```powershell
-deactivate
-Remove-Item -Recurse -Force .\venv
-py -3.13 -m venv venv
-.\venv\Scripts\Activate.ps1
-python --version
-python -m pip --version
-cls
-python -m pip install --upgrade pip
-python -m pip install "mlflow>=3,<3.10" pandas scikit-learn
-```
-
-**macOS / Linux (bash or zsh):**
-
-```bash
-deactivate
-rm -rf venv
-python3.13 -m venv venv
-source venv/bin/activate
-python --version
-python -m pip --version
-clear
-python -m pip install --upgrade pip
-python -m pip install "mlflow>=3,<3.10" pandas scikit-learn
-```
-
-**What each line does, in plain words:**
-
-| Step | Windows | macOS / Linux | What it does |
-|------|---------|---------------|--------------|
-| Turn off the old toolbox | `deactivate` | `deactivate` | Steps out of the current `venv` (safe to ignore if none is active). |
-| Delete the old toolbox | `Remove-Item -Recurse -Force .\venv` | `rm -rf venv` | Removes the whole `venv` folder and everything inside it. |
-| Build a fresh toolbox | `py -3.13 -m venv venv` | `python3.13 -m venv venv` | Creates a brand-new empty `venv` using Python 3.13. |
-| Turn on the new toolbox | `.\venv\Scripts\Activate.ps1` | `source venv/bin/activate` | Activates it — your prompt now starts with `(venv)`. |
-| Check the Python version | `python --version` | `python --version` | Confirms you're on Python 3.13. |
-| Check pip is present | `python -m pip --version` | `python -m pip --version` | Confirms the package installer is ready. |
-| Clear the screen | `cls` | `clear` | Tidies the terminal (purely cosmetic). |
-| Upgrade pip | `python -m pip install --upgrade pip` | `python -m pip install --upgrade pip` | Gets the newest installer so packages install cleanly. |
-| Reinstall the packages | `python -m pip install "mlflow>=3,<3.10" pandas scikit-learn` | `python -m pip install "mlflow>=3,<3.10" pandas scikit-learn` | Puts MLflow and its friends back into the fresh toolbox. |
-
-> **Why Python 3.13?** This chapter's MLflow needs pandas 2, which has no ready-made Windows package
-> for Python 3.15 or newer. pip then tries to build pandas itself and fails. If `py -3.13` (Windows)
-> or `python3.13` (macOS/Linux) can't be found, install it with
-> [Chapter 01, Step 1](../chapter-01-setup/README.md#step-1--install-python). 64-bit 3.11, 3.12 and
-> 3.14 work too: use that number in the command instead.
 
 ## A real use case — the MLflow UI dashboard
 
@@ -492,7 +434,7 @@ mlflow.sklearn.log_model(clf, name='fraud_model')
 ```
 
 Nothing new here — you've done all three of these lines before. Run this script 4–5 times,
-changing `max_depth` to 3, then 6, then 10, then 15 (edit the number right in the file each time,
+changing `max_depth` to 1, then 3, then 6, then 10 (edit the number right in the file each time,
 in both the `mlflow.log_param` line and the `DecisionTreeClassifier` line, then rerun). Each run
 adds a new row to the notebook. Without a few different runs to look at, the next part has
 nothing to compare — so don't skip it.
@@ -532,10 +474,10 @@ best fraud-catcher is now sitting in row one, with zero math required from you.
 **STEP 5 — See the pattern, not just the numbers**
 
 Click the toggle near the top of the table that switches from **Table** to **Chart.** Choose a
-scatter chart with `max_depth` on one axis and `recall` on the other. Look for the point where
-the line bends downward — that's the run where the tree got too deep, started memorizing instead
-of actually learning, and recall dropped. You just spotted **overfitting** with your own eyes,
-no formula needed.
+scatter chart with `max_depth` on one axis and `recall` on the other. Look at the first
+point. With one question, recall is `0.000`. From 3 on it's `1.000`, and it stays there. Going deeper adds nothing here, so
+the small tree wins. On messy real data, a tree that's too deep starts to memorize, and the line drops again. That's called
+**overfitting**.
 
 **STEP 6 — Ask the table a direct question**
 
@@ -579,7 +521,7 @@ It's one long line. Copy the whole thing, paste it, press Enter.
 **What you should see** (your score may differ — that's fine):
 
 ```
-Best run: recall = 0.800
+Best run: recall = 1.000
 Registered FraudDetectionModel version 1
 Nickname 'Champion' now points to version 1
 ```
@@ -1067,6 +1009,124 @@ needs one single right answer to check against, but a recommendation is a whole 
 you need a score that rewards putting the best matches near the top. That's exactly what NDCG
 does.
 
+---
+
+## Break it, then fix it
+
+Give the tree only one question, and see what your notebook says about it:
+
+```bash
+python src/train_with_tracking.py --max_depth 1
+```
+
+**You should see** `Recall: 0.000`. It caught nothing.
+
+Now open the notebook again with `mlflow ui`, and sort by `recall`. The bad try is there too, with the setting that caused it.
+**A notebook that hides bad tries is no use.** Leave it there. The shelf picks the best one, not the last one.
+
+## Lab
+
+**Your job:** try new settings, and let the notebook choose.
+
+- **Add a fourth try.** Run `python src/train_with_tracking.py --max_depth 10 --min_samples 10`,
+  then refresh the MLflow web page. A new run should appear.
+- **Crown a new winner.** After adding more tries, run `python src/register_best_model.py` again.
+  Watch the version number climb to `2`, `3`, and so on.
+- **Spot the columns.** In the Compare view, find the `max_depth`, `min_samples`, and
+  `recall` columns side by side. This is exactly the picture a hand-written log could never show
+  as clearly.
+
+## Checkpoint
+
+Run `python src/register_best_model.py`.
+
+**You should see** `Registered version:` and a number.
+
+## Stuck?
+
+| You see | What it means, and what to do |
+|---|---|
+| `No such file or directory: ... data/transactions.csv` | You haven't made the data yet. Run Step 4 (`python src/generate_data.py`) first. |
+| `Encountered error while generating package metadata` (pandas) | Your Python is too new, too old, 32-bit or ARM, so nothing was installed. See the [Windows install help](../chapter-01-setup/README.md#windows-install-help). |
+| `No module named pandas` | The install in Step 3 failed or the toolbox is off. Scroll up to the first red error, fix that, then redo Step 3. |
+| `No module named mlflow` | The Python you ran doesn't have MLflow. Check these in order: 1. Does your prompt show `(venv)`? If not, turn the toolbox on (Step 2). 2. Did you type `py src/...`? Type `python src/...` instead. 3. Still failing? Redo Step 3 in this chapter's toolbox. Each chapter has its own toolbox, so installing helpers in Chapter 02 or 03 doesn't install MLflow here. |
+| `mlflow: command not found` | Same fix: make sure `(venv)` is on, and that you ran the `pip install` from Step 3. |
+| The web page won't open / "address already in use" | Another MLflow page may still be running. Find the old terminal and press **Ctrl+C**, or close that terminal, then try again. |
+| `register_best_model.py` errors about no runs | You haven't trained anything yet. Run the experiments in Step 5 first. |
+| `promote_model.py` says "No experiment named ... yet" | You're either in the wrong folder, or you haven't trained that lab's runs yet. Make sure your prompt shows `chapter-04-mlflow`, then run that lab's training script first. |
+| `Error: No such command 'set-registered-model-alias'` | That command doesn't exist in MLflow. Nicknames can only be set from Python, which is exactly what `src/promote_model.py` does for you. Use the one-line command from section 4.9.4 instead. |
+| A yellow `WARNING ... registering model based on models:/...` line appears | Harmless. Newer MLflow versions store models in a slightly different spot, and this note just says it found yours. If the last three lines printed, it worked. |
+
+### Nuclear option — rebuild your toolbox from scratch
+
+If your `venv` gets into a weird state (wrong Python version, half-installed packages, strange
+import errors that won't go away), the cleanest fix is to throw the whole `venv` away and build
+a fresh one. This turns off the broken environment, deletes it, builds a new one on **Python
+3.13**, upgrades `pip`, and reinstalls the three packages this chapter needs.
+
+**Windows (PowerShell):**
+
+```powershell
+deactivate
+Remove-Item -Recurse -Force .\venv
+py -3.13 -m venv venv
+.\venv\Scripts\Activate.ps1
+python --version
+python -m pip --version
+cls
+python -m pip install --upgrade pip
+python -m pip install "mlflow>=3,<3.10" pandas scikit-learn
+```
+
+**macOS / Linux (bash or zsh):**
+
+```bash
+deactivate
+rm -rf venv
+python3.13 -m venv venv
+source venv/bin/activate
+python --version
+python -m pip --version
+clear
+python -m pip install --upgrade pip
+python -m pip install "mlflow>=3,<3.10" pandas scikit-learn
+```
+
+**What each line does, in plain words:**
+
+| Step | Windows | macOS / Linux | What it does |
+|------|---------|---------------|--------------|
+| Turn off the old toolbox | `deactivate` | `deactivate` | Steps out of the current `venv` (safe to ignore if none is active). |
+| Delete the old toolbox | `Remove-Item -Recurse -Force .\venv` | `rm -rf venv` | Removes the whole `venv` folder and everything inside it. |
+| Build a fresh toolbox | `py -3.13 -m venv venv` | `python3.13 -m venv venv` | Creates a brand-new empty `venv` using Python 3.13. |
+| Turn on the new toolbox | `.\venv\Scripts\Activate.ps1` | `source venv/bin/activate` | Activates it — your prompt now starts with `(venv)`. |
+| Check the Python version | `python --version` | `python --version` | Confirms you're on Python 3.13. |
+| Check pip is present | `python -m pip --version` | `python -m pip --version` | Confirms the package installer is ready. |
+| Clear the screen | `cls` | `clear` | Tidies the terminal (purely cosmetic). |
+| Upgrade pip | `python -m pip install --upgrade pip` | `python -m pip install --upgrade pip` | Gets the newest installer so packages install cleanly. |
+| Reinstall the packages | `python -m pip install "mlflow>=3,<3.10" pandas scikit-learn` | `python -m pip install "mlflow>=3,<3.10" pandas scikit-learn` | Puts MLflow and its friends back into the fresh toolbox. |
+
+> **Why Python 3.13?** This chapter's MLflow needs pandas 2, which has no ready-made Windows package
+> for Python 3.15 or newer. pip then tries to build pandas itself and fails. If `py -3.13` (Windows)
+> or `python3.13` (macOS/Linux) can't be found, install it with
+> [Chapter 01, Step 1](../chapter-01-setup/README.md#step-1--install-python). 64-bit 3.11, 3.12 and
+> 3.14 work too: use that number in the command instead.
+
+## Self-check
+
+1. What does MLflow save for each run?
+2. Why give a model version a nickname, like Champion?
+
+<details><summary>Answers</summary>
+
+1. The settings, the scores, and the model.
+2. Other programs ask for the nickname, so they never need a version number.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "I write down every try because..."
+
 ## What you just learned
 
 - **MLflow** is a self-writing lab notebook — it does the **experiment tracking** for you.
@@ -1081,7 +1141,13 @@ does.
 - This replaces the hand-written log file from Chapter 02 — same idea, far less effort and far
   fewer mistakes.
 
-## Where to next
+## Your win
 
-[Chapter 05 — Let other programs talk to your model](../chapter-05-api). You'll wrap your fraud
-model in a "front desk" so other programs can send it a purchase and get back an answer.
+**You never lose a good model again.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 05: Let Other Programs Talk to Your Model](../chapter-05-api/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

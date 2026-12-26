@@ -85,7 +85,7 @@ if ! kubectl rollout status deployment "$APP" --timeout=180s; then
   case "$REASONS" in
     *ImagePull*|*ErrImageNeverPull*)
       oops "The cluster '$CTX' can't see the image $IMAGE."
-      echo "  It exists only in your laptop's Docker. See README → 'If something breaks' → ImagePullBackOff." >&2 ;;
+      echo "  It exists only in your laptop's Docker. See README → 'Stuck?' → ImagePullBackOff." >&2 ;;
     *CrashLoopBackOff*|*Error*)
       oops "The app starts and then crashes. Its last words:"
       kubectl logs deployment/"$APP" --tail=20 >&2 || true ;;

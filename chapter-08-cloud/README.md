@@ -1,39 +1,16 @@
-# Chapter 08 — The Neighborhood and the Front Door (VPC + load balancer)
+# Chapter 08: The Neighborhood and the Front Door (VPC + Load Balancer)
 
-> Matches **Chapter 08** in the book. Block **2 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.8.0`. Builds on [Chapter 07](../chapter-07-terraform) (same state bucket,
-> same habits).
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
-|---|---|
-| 1. Build it locally | **Runs free on your laptop** |
-| 2. Make it cloud-ready | **Runs free on your laptop** |
-| 3. Ship it | **Needs an account that may cost money** |
-| 4. Harden it | **Needs an account that may cost money** (the NAT gateways are not cheap: read [cost](docs/cost.md)) |
+> **Core idea:** One teller can fail. The bank stays open.
 
----
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** Which command previews a change? *(`terraform plan`.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
 
-## The finished thing
+Matches **Chapter 08** in the book. Block **2 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.8.0`. Builds on [Chapter 07](../chapter-07-terraform) (same state bucket, same habits).
 
-You terminate a running server on purpose, in the middle of steady traffic, and nobody notices:
-
-```text
-$ make chaos
->>> terminating i-0abc...
-----
-requests: 600   ok: 600   failed: 0
-PASS: no visitor noticed anything
->>> The Auto Scaling group is starting a replacement.
-```
-
-```text
-THE FRAUD-CHECK BANK                     blocks built: 2 of 12
-  [07 Blueprint office] ................. built
-  [08 Neighborhood + front door]  <-- you are here (lit)
-  [09 Robot inspector] .................. next
-```
-
-## The big idea (in plain words)
+## The story
 
 In Chapter 07 your bank had **one teller** standing on a public street. If that teller got sick,
 the bank closed.
@@ -65,46 +42,71 @@ A real bank has:
           └────────────────────────────────────────────────────┘
 ```
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** build the street and the front door. It's block 2 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
 
-- **VPC (Virtual Private Cloud)**: your own private network inside AWS.
-- **Subnet**: a slice of the VPC's addresses in one Availability Zone. **Public** subnets have a
-  road to the internet; **private** ones don't.
+**Three steps today:**
+
+1. **Put** three tellers behind one door
+2. **Close** every other way in
+3. **Stop** one teller, and count the failed requests
+
+## Your path
+
+| Stage | Cost |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Runs free on your laptop** |
+| 3. Ship it | **Needs an account that may cost money** |
+| 4. Harden it | **Needs an account that may cost money** (the NAT gateways are not cheap: read [cost](docs/cost.md)) |
+
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
+
+## The finished thing
+
+You terminate a running server on purpose, in the middle of steady traffic, and nobody notices:
+
+```text
+$ make chaos
+>>> terminating i-0abc...
+----
+requests: 600   ok: 600   failed: 0
+PASS: no visitor noticed anything
+>>> The Auto Scaling group is starting a replacement.
+```
+
+```text
+THE FRAUD-CHECK BANK                     blocks built: 2 of 12
+  [07 Blueprint office] ................. built
+  [08 Neighborhood + front door]  <-- you are here (lit)
+  [09 Robot inspector] .................. next
+```
+
+---
+
+## New words
+
+| Word | Plain words |
+|---|---|
+| **VPC (Virtual Private Cloud)** | Your own private network inside AWS. |
+| **Load balancer (ALB)** | The front door that shares requests across healthy servers. |
+| **Auto Scaling group (ASG)** | Keeps the right number of healthy servers running. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **Subnet**: a slice of the VPC's addresses in one Availability Zone. **Public** subnets have a road to the internet; **private** ones don't.
 - **Availability Zone (AZ)**: a separate data center (or group of them) inside a region.
 - **CIDR**: a way to write an address range, like `10.80.0.0/16` (65,536 addresses).
 - **Internet gateway**: the road between a VPC and the internet.
 - **NAT gateway**: a one-way door that lets private servers reach out without anyone reaching in.
-- **Load balancer (ALB)**: the front door that shares requests across healthy servers.
-- **Target group / health check**: the list of servers behind the ALB, and the `/health` call it
-  uses to decide who is healthy.
+- **Target group / health check**: the list of servers behind the ALB, and the `/health` call it uses to decide who is healthy.
 - **Launch template**: the recipe for one new server.
-- **Auto Scaling group (ASG)**: keeps the right number of healthy servers running.
-- **Security group reference**: a firewall rule that says "allow *that group*" instead of "allow
-  *these addresses*".
+- **Security group reference**: a firewall rule that says "allow *that group*" instead of "allow *these addresses*".
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
 
 ---
-
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
 
 ## Stage 1 — Build it locally
 
@@ -169,6 +171,8 @@ curl -s --max-time 3 localhost:5000/health || echo "no direct way in"           
 ```
 
 ### CHECK IT
+
+**Guess first:** we stop one of three tellers. Out of 100 requests, how many will fail?
 
 ```bash
 make chaos-local
@@ -484,13 +488,66 @@ make down CLOUD=aws ENV=dev
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+The blueprint refuses a silly order, like "never fewer than 3 servers, but give me 2". A test proves it. Make the order
+sensible, and see what the test says. In
+`stage-2-cloud-ready/modules/web-tier/tests/web_tier.tftest.hcl`, find `rejects_bad_capacity`, and change `min_size = 3`
+to `min_size = 1`. Then run:
+
+```bash
+make check
+```
+
+**You should see** that test fail. It expected Terraform to refuse, and now there's nothing to refuse. Put the `3` back, and
+run it until it says `GREEN`.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **Two kinds of 5xx.** Stop the container on every server (SSM: `sudo docker stop fraud-api`).
    Which metric rises: `HTTPCode_Target_5XX_Count` or `HTTPCode_ELB_5XX_Count`? Why?
 2. **Single NAT.** Set `nat_mode = "single"` in `prod.tfvars`. What does `terraform plan` remove?
    What's the monthly saving in [docs/cost.md](docs/cost.md)?
 3. **Count the IPs.** How many public IPv4 addresses does dev use? (Hint: servers and the ALB.)
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make chaos-local` | `PASS: no visitor noticed anything` |
+| 2 | `make check` | `5 passed` (network) + `4 passed` (web tier) + `Stage 2 checks: GREEN` |
+| 3 | `make chaos` | `failed: 0` and a new instance in the ASG a few minutes later |
+| 4 | `make harden` | 3 AZs in `azs`, `nat_gateway_count = 3`, three alarms OK |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `No state bucket. Run 'make state' in chapter-07-terraform first.` | `cd ../chapter-07-terraform && make state`, then come back. |
+| Targets stay *unhealthy* | Read `/var/log/zero2ai-bootstrap.log` on a server through Session Manager ([runbook](docs/runbook.md)). |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Why does the `fraud-api` service have no `ports:` line?
+2. What does the Auto Scaling group do when a server dies?
+
+<details><summary>Answers</summary>
+
+1. So nobody can skip the front door.
+2. It starts a new one.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "A bank needs more than one teller because..."
 
 ## What you just learned
 
@@ -504,7 +561,13 @@ make down CLOUD=aws ENV=dev
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) ·
 [cost](docs/cost.md)
 
-## Where to next
+## Your win
 
-[Chapter 09 — The Robot Inspector](../chapter-09-cicd): a robot that tests, scans, signs, and
-publishes every change, so your servers pull a checked image instead of building their own.
+**You stopped a server, and no visitor noticed.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 09: The Robot Inspector (CI/CD)](../chapter-09-cicd/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

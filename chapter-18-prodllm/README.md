@@ -1,23 +1,60 @@
-# Chapter 18 — The Open-for-Business Sign: the assistant, run for real (capstone)
+# Chapter 18: The Open-for-Business Sign (Capstone)
 
-> Matches **Chapter 18** in the book. Block **12 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: **`v1.0.0`**. Puts a public front door on [Chapter 17](../chapter-17-rag)'s
-> library and [Chapter 16](../chapter-16-llm)'s desk, released like [Chapter 14](../chapter-14-deployment),
-> watched like [Chapters 11](../chapter-11-monitoring) and [15](../chapter-15-dashboards), on the
-> [Chapter 10](../chapter-10-kubernetes) platform.
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
+> **Core idea:** Working isn't the same as open for business.
+
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** Why refuse before asking the robot? *(The robot may guess.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
+
+Matches **Chapter 18** in the book. Block **12 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: **`v1.0.0`**. Puts a public front door on [Chapter 17](../chapter-17-rag)'s library and [Chapter 16](../chapter-16-llm)'s desk, released like [Chapter 14](../chapter-14-deployment), watched like [Chapters 11](../chapter-11-monitoring) and [15](../chapter-15-dashboards), on the [Chapter 10](../chapter-10-kubernetes) platform.
+
+> No API key needed for any stage: the practice provider answers from the bank's policies. With
+> a key, `make local PROVIDER=anthropic` (and `make ship PROVIDER=anthropic` in Chapter 16) gives
+> real answers.
+
+## The story
+
+Chapters 16 and 17 built an assistant that works. **Working is not the same as open for
+business.** Before the public can use it, a bank asks:
+
+- **Who is asking?** (API keys) **How fast?** (rate limits) **How much may they spend?** (budgets)
+- **What must never leave the building?** (personal data) **What must never get in?** (attempts
+  to override the rules)
+- **What if part of it breaks?** (shared state, fail closed, more copies, safe releases)
+- **How will we know?** (an SLO, alerts with runbooks, one dashboard)
+- **Can we prove all of the above?** (a readiness review with evidence)
+
+The answer is a **front door** in front of everything you've built, plus the operating habits
+from every earlier chapter.
+
+```text
+ internet ─▶ ALB :8018 ─▶ prod-llm (front door) ─▶ rag-api (library) ─▶ llm-api (desk) ─▶ LLM provider
+             your IPs     key? rate? budget?        find the policy,      the provider key,
+                          override attempt? PII?     cite it, or refuse    retries, cost
+                          cache? ─────────────── Valkey (shared by every copy)
+             released by an Argo Rollout · judged by Prometheus · seen on one Grafana dashboard
+```
+
+**Your station:** open the doors. It's block 12 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
+
+**Three steps today:**
+
+1. **Ask** who it is, and how much they may use
+2. **Remove** private data
+3. **Close safely** when a check can't run
+
+## Your path
+
+| Stage | Cost |
 |---|---|
 | 1. Build it locally | **Runs free on your laptop** (the practice provider) |
 | 2. Make it cloud-ready | **Runs free on your laptop** |
 | 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
 | 4. Harden it | **Needs an account that may cost money** (+ a small Valkey cache) |
 
-> No API key needed for any stage: the practice provider answers from the bank's policies. With
-> a key, `make local PROVIDER=anthropic` (and `make ship PROVIDER=anthropic` in Chapter 16) gives
-> real answers.
-
----
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
 
 ## The finished thing
 
@@ -47,64 +84,30 @@ THE FRAUD-CHECK BANK                     blocks built: 12 of 12
   [18 Open-for-business sign]  <-- you are here (lit): the bank is complete
 ```
 
-## The big idea (in plain words)
-
-Chapters 16 and 17 built an assistant that works. **Working is not the same as open for
-business.** Before the public can use it, a bank asks:
-
-- **Who is asking?** (API keys) **How fast?** (rate limits) **How much may they spend?** (budgets)
-- **What must never leave the building?** (personal data) **What must never get in?** (attempts
-  to override the rules)
-- **What if part of it breaks?** (shared state, fail closed, more copies, safe releases)
-- **How will we know?** (an SLO, alerts with runbooks, one dashboard)
-- **Can we prove all of the above?** (a readiness review with evidence)
-
-The answer is a **front door** in front of everything you've built, plus the operating habits
-from every earlier chapter.
-
-```text
- internet ─▶ ALB :8018 ─▶ prod-llm (front door) ─▶ rag-api (library) ─▶ llm-api (desk) ─▶ LLM provider
-             your IPs     key? rate? budget?        find the policy,      the provider key,
-                          override attempt? PII?     cite it, or refuse    retries, cost
-                          cache? ─────────────── Valkey (shared by every copy)
-             released by an Argo Rollout · judged by Prometheus · seen on one Grafana dashboard
-```
-
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
-
-- **API key**: a long random secret that identifies a calling program.
-- **Rate limit**: at most N requests per minute per caller (HTTP 429 when exceeded).
-- **Token budget**: at most N tokens per caller per day.
-- **PII (personally identifiable information)**: data that identifies a person (card numbers, IDs, emails).
-- **Redaction**: replacing PII with a placeholder like `[CARD]`.
-- **Prompt injection**: text that tries to make the robot ignore its instructions.
-- **Fail closed**: when a safety check can't run, refuse rather than let everything through.
-- **Valkey**: the open-source fork of Redis, an in-memory store; ElastiCache runs it for you.
-- **Production readiness review**: a checklist with evidence, signed off before go-live.
-
 ---
 
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
+## New words
+
+| Word | Plain words |
+|---|---|
+| **Rate limit** | At most N requests per minute per caller (HTTP 429 when exceeded). |
+| **Redaction** | Replacing PII with a placeholder like `[CARD]`. |
+| **Fail closed** | When a safety check can't run, refuse rather than let everything through. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **API key**: a long random secret that identifies a calling program.
+- **Token budget**: at most N tokens per caller per day.
+- **PII (personally identifiable information)**: data that identifies a person (card numbers, IDs, emails).
+- **Prompt injection**: text that tries to make the robot ignore its instructions.
+- **Valkey**: the open-source fork of Redis, an in-memory store; ElastiCache runs it for you.
+- **Production readiness review**: a checklist with evidence, signed off before go-live.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
+
+---
 
 ## Stage 1 — Build it locally
 
@@ -138,6 +141,8 @@ Why one front door? [ADR 0001](docs/adr/0001-one-public-front-door.md). Why rule
 [ADR 0003](docs/adr/0003-rules-first-guardrails.md).
 
 ### BUILD IT
+
+**Guess first:** the part that counts everyone's budget goes down. Should the door stay open?
 
 **Do it by hand first.** These are the commands `make local`, `make demo` and `make chaos` run:
 
@@ -387,7 +392,22 @@ cd ../chapter-10-kubernetes && make platform-down
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+Stop the part that remembers budgets:
+
+```bash
+make chaos
+```
+
+**You should see** `with Valkey down: HTTP 503`, and then `back`.
+
+The door closed for everyone. That sounds bad, but look at the other choice: no limits, for anyone, all night. **When a safety
+check can't run, say no.** It opened again as soon as the check came back.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **SSO for people.** Put Amazon Cognito in front of the ALB for staff, and keep API keys for programs.
 2. **A semantic cache.** Cache by the *meaning* of the question (Chapter 17's embedder), not its exact words. What new risk does that bring?
@@ -396,7 +416,45 @@ cd ../chapter-10-kubernetes && make platform-down
 4. **Your own bank.** Replace the books in Chapter 17 with documents you're allowed to use, and run
    the whole course again from Chapter 07.
 
-## What you just learned (and what you've built)
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make demo` | 401, answered, cached, redacted, blocked, refused, budget 429, rate 429 |
+| 2 | `make check` | `Stage 2 checks: GREEN` |
+| 3 | `make test` | the same eight outcomes, through the platform ALB |
+| 4 | `make release NAME=v3 BROKEN=bad` | Rollout `Degraded` (aborted), customers on the stable version |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `API_KEYS_JSON ... run make local first` | Run `make local`: it writes `stage-1-local/.env` and `keys.txt`. |
+| `401` with your key | Keys changed (`make keys` / new `.env`)? Use the newest `keys.txt`. |
+| `503 temporarily unavailable` | Valkey is down (fail closed). `make chaos` shows this on purpose. |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Why does the door close when it can't check budgets?
+2. Someone steals the list of key hashes. Can they get in?
+
+<details><summary>Answers</summary>
+
+1. An open door with no limits could cost far more than a short closing.
+2. No. A hash can't be turned back into the key.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "Working isn't the same as open for business because..."
+
+## What you just learned
 
 - The **API gateway pattern** for AI: keys, rate limits, budgets, guardrails, cache, all in front.
 - **Shared state** done right, and **failing closed**.
@@ -409,3 +467,14 @@ observability, AIOps, MLOps, progressive delivery, dashboards and cost, an LLM g
 production AI front door. **The Fraud-Check Bank is open for business.**
 
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md) · [readiness review](docs/readiness.md)
+
+## Your win
+
+**The Fraud-Check Bank is open for business.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+**You finished the course.** Next: the [ARK Agent Platform](https://github.com/Here2ServeU/agent-platform-course), where the AI takes small actions by itself.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

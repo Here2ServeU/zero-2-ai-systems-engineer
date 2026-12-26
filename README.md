@@ -1,115 +1,80 @@
-# Start From Zero — The Beginner's Edition
+# Zero to AI/ML Systems Engineering
 
-Welcome. This edition teaches the **exact same skills** as the main book, but rewritten for
-someone who has **never** written code, never used AI or machine learning, and has never
-touched the cloud or DevOps. No experience needed. We start at *truly* zero.
+**Build one real system, one layer at a time: the Fraud-Check Bank. It spots fake payments, runs in the cloud, watches itself, fixes small problems, and answers questions in plain English.**
 
-> This is the beginner edition of *Zero to AI Systems Engineer*. Each chapter folder holds a
-> gentle, tiny-step guide **and the runnable scripts** for that chapter, so you can read it,
-> run it, and learn at your own pace — no prior experience needed.
+A hands-on course by **Emmanuel Naweji** · Transformed 2 Succeed (T2S). Plain, everyday words. The first 6 chapters, and the first
+2 stages of every other chapter, are free on your own computer.
 
-## How this edition is different
+## Start here
 
-- **Tiny steps.** Every chapter is broken into small steps. You always know the *one* thing
-  to do next.
-- **Plain words first.** We explain the idea with an everyday picture (a lunchbox, a robot
-  builder, a pen pal) *before* showing any code.
-- **Try-it-yourself.** Each chapter ends with little challenges so you *do*, not just read.
-- **"If it breaks" help.** Beginners hit errors. We list the common ones and how to fix them.
-- **No surprises about money.** Some chapters need accounts that can cost money. Those are
-  clearly flagged so you never get a surprise bill.
+You need no IT experience. Never opened a terminal? Good, you're who this is for.
 
-## The labels you'll see at the top of each chapter
+1. Follow **[START-HERE.md](START-HERE.md)**. Watch one setup video, meet the terminal, and download the course.
+2. Open **[Chapter 01](chapter-01-setup/README.md)**. The computer says hello to you, by name.
+3. Meet a word you don't know? It's in the [GLOSSARY](GLOSSARY.md).
 
-| Label | What it means |
-|---|---|
-| **Runs free on your laptop** | You can fully do this with just your computer. No account, no money. |
-| **Needs the internet** | The chapter talks to something online. |
-| **Needs an account that may cost money** | You must sign up somewhere, sometimes with a credit card. **Get permission first if the account isn't yours.** |
-| **Easier with a helper the first time** | Setup is fiddly; a more experienced person nearby helps a lot. |
-| **Read-along** | Hard or costly to run yourself. Read it to understand *what* the pros do, then move on. You lose nothing by reading instead of running. |
+> **One golden rule:** read the whole step, then do it.
 
-## The journey (18 chapters)
+## The promise
 
-You'll build **one real system, one layer at a time**: a program that spots fake/fraudulent
-payments, then learns to run anywhere, watch itself, heal itself, and even answer questions
-in plain English.
+> By the end, you take a model from your laptop to a real cloud. You can run it, watch it, fix it, and prove it's ready for customers.
 
-### Part 1 — Get going (do every step yourself)
-1. [Chapter 01 — Set up your computer and say hello](chapter-01-setup)
-2. [Chapter 02 — Your very first tiny AI experiment](chapter-02-data)
-3. [Chapter 03 — Teach the computer to spot trouble](chapter-03-models)
-4. [Chapter 04 — Keep a tidy notebook of your experiments](chapter-04-mlflow)
-5. [Chapter 05 — Let other programs talk to your model](chapter-05-api)
+## The one picture
 
-### Part 2 — Make it run anywhere
-6. [Chapter 06 — Pack your program into a box (Docker)](chapter-06-docker)
-7. [Chapter 07 — The Blueprint Office: build servers from files (Terraform)](chapter-07-terraform)
-8. [Chapter 08 — The Neighborhood and the Front Door (VPC + load balancer)](chapter-08-cloud)
-9. [Chapter 09 — The Robot Inspector: check every change, sign every release (CI/CD)](chapter-09-cicd)
-10. [Chapter 10 — The Apartment Building: run many copies safely (Kubernetes)](chapter-10-kubernetes) — builds the **cloud platform** every later chapter runs on
+**You build a bank, one block at a time.** First you train the teller. Then you build the bank around it.
 
-### From Chapter 07 on: one bank, four stages
+| Part | What happens | Chapters |
+|---|---|:-:|
+| **1. Train the teller** | A model learns to spot fake payments, and answers other programs | 01 to 05 |
+| **2. Make it run anywhere** | Pack it, draw the blueprint, open the front door, check every change, run many copies | 06 to 10 |
+| **3. Keep it healthy** | Alarms, a night guard, retraining, careful releases, one screen | 11 to 15 |
+| **4. Let it talk** | A writing robot that uses the bank's own rules, behind a safe front door | 16 to 18 |
 
-Everything from Chapter 07 on is one block of a single system, **the Fraud-Check Bank**. The
-[course map](COURSE_MAP.md) shows every block, and [PROGRESS.md](PROGRESS.md) tracks yours. Each
-chapter takes you through the same four stages:
+See every block on the [course map](COURSE_MAP.md).
+
+## The journey: 18 chapters
+
+| Chapter | Title | Core idea | You make |
+|:-:|---|---|---|
+| 01 | [Set Up Your Computer and Say Hello](chapter-01-setup/README.md) | *A program is a list of small steps. The computer does exactly what you type.* | Three tools, and a program that says hello |
+| 02 | [Your First Tiny AI Experiment](chapter-02-data/README.md) | *Show it examples. Hide some for the quiz.* | A model that finds pretend fraud |
+| 03 | [Teach the Computer to Spot Trouble](chapter-03-models/README.md) | *Count what it missed, not only what it got right.* | A report card, and an odd-one-out finder |
+| 04 | [Keep a Tidy Notebook of Your Experiments](chapter-04-mlflow/README.md) | *If you didn't write it down, you can't pick the best one.* | A notebook that writes itself |
+| 05 | [Let Other Programs Talk to Your Model](chapter-05-api/README.md) | *One question in, one answer out.* | A front desk other programs can ask |
+| 06 | [Pack Your Program into a Box (Docker)](chapter-06-docker/README.md) | *Pack the code and its helpers together. It runs the same anywhere.* | One box that runs anywhere |
+| 07 | [The Blueprint Office (Terraform)](chapter-07-terraform/README.md) | *Write it down once. Build it the same way every time.* | One file builds your server, and one command removes it |
+| 08 | [The Neighborhood and the Front Door (VPC + Load Balancer)](chapter-08-cloud/README.md) | *One teller can fail. The bank stays open.* | You stopped a server, and no visitor noticed |
+| 09 | [The Robot Inspector (CI/CD)](chapter-09-cicd/README.md) | *Check every change the same way, every time.* | No change gets in unchecked |
+| 10 | [The Apartment Building (Kubernetes)](chapter-10-kubernetes/README.md) | *Say how many you want. Kubernetes keeps the promise.* | Your app heals itself |
+| 11 | [The Health Monitor (Observability)](chapter-11-monitoring/README.md) | *Make a promise you can measure.* | The alarm rings before your customers call |
+| 12 | [The Night Guard (AIOps)](chapter-12-aiops/README.md) | *A robot may take small steps. Big steps need a person.* | Your guard takes small steps, and writes them all down |
+| 13 | [The Weather Station (Drift and Retraining)](chapter-13-retraining/README.md) | *The world changes. A model doesn't, unless you retrain it.* | Your model keeps up with the world, safely |
+| 14 | [The Test Kitchen (Progressive Delivery)](chapter-14-deployment/README.md) | *Serve a few guests first.* | A bad release reaches a few people, then goes away by itself |
+| 15 | [The Control Room (Dashboards)](chapter-15-dashboards/README.md) | *Every panel answers a question.* | One screen answers your 3 a.m. questions |
+| 16 | [The Translator's Desk (LLM Gateway)](chapter-16-llm/README.md) | *One desk holds the key, and counts every word.* | Your AI has one door, one key and one bill |
+| 17 | [The Library (RAG)](chapter-17-rag/README.md) | *Find the page first. Then answer, and show the page.* | Your AI shows the page its answer came from |
+| 18 | [The Open-for-Business Sign (Capstone)](chapter-18-prodllm/README.md) | *Working isn't the same as open for business.* | The Fraud-Check Bank is open for business |
+
+Go at your own pace. Tick each chapter off in [PROGRESS.md](PROGRESS.md).
+
+## Every chapter looks the same
+
+A story, three steps, three new words, small steps to type, one thing to break and fix, a lab, a checkpoint, and one sentence to
+teach back. Learned Python with T2S? You already know the layout.
+
+## From Chapter 07 on: four stages
 
 | Stage | Question | Where | Cost |
 |---|---|---|---|
 | **1. Build it locally** | Does it work for me? | Your laptop | Free |
 | **2. Make it cloud-ready** | Could it run anywhere, safely? | Your laptop | Free |
 | **3. Ship it** | Does it run in a real cloud? | **AWS** (main), Azure or Google Cloud (alternatives) | Costs money while it runs |
-| **4. Harden it** | Would a company trust it: reliable, secure, cost-efficient, highly available? | Same cloud | Costs money while it runs |
+| **4. Harden it** | Would a company trust it? | Same cloud | Costs money while it runs |
 
-Every chapter has the same layout (`stage-1-local/` … `stage-4-harden/`, `docs/`), the same
-`make` commands (`make local`, `make check`, `make ship CLOUD=aws`, `make harden`, `make down`), and
-ends with `make down` so nothing keeps charging you. See the
-[chapter template](docs/CHAPTER_TEMPLATE.md).
-
-**`make` is the shortcut, not the lesson.** Every stage first shows the real commands behind each
-`make` target in a **Do it by hand first** block (`docker`, `helm`, `kubectl`, `terraform` …).
-Type them once so you know what happens and can fix it when it breaks; after that, `make` does
-the same steps for you. `make help` in any chapter lists the targets.
-
-> **For Windows computer users:** Chapters 07–18 use `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
-
-> **Every chapter from 07 to 18** is on the four-stage path.
-
-From here on, **every chapter builds a platform that companies hire for**, and each one plugs into
-the platform you built in the chapter before:
-
-| Chapter | The platform you build | Who builds it at work |
-|---|---|---|
-| [10 — The Apartment Building (Kubernetes)](chapter-10-kubernetes) | Container platform on Kubernetes (EKS, AKS, GKE) | Platform Engineer, DevOps Engineer |
-| [11 — The Health Monitor (Observability)](chapter-11-monitoring) | Observability platform: metrics, traces, SLOs, burn-rate alerts | Site Reliability Engineer (SRE) |
-| [12 — The Night Guard (AIOps)](chapter-12-aiops) | Self-healing (AIOps) platform with guardrails | SRE, AIOps Engineer |
-| [13 — The Weather Station (Drift & retraining)](chapter-13-retraining) | MLOps continuous-training platform: drift checks, promotion gates, model registry | MLOps Engineer |
-| [14 — The Test Kitchen (Progressive delivery)](chapter-14-deployment) | Progressive delivery platform: canary, analysis, automatic rollback (Argo Rollouts) | Release Engineer, DevOps Engineer |
-| [15 — The Control Room (Dashboards as code)](chapter-15-dashboards) | Dashboards-as-code and cost visibility platform (Grafana, OpenCost) | SRE, Observability Engineer, FinOps |
-| [16 — The Translator's Desk (LLM gateway)](chapter-16-llm) | LLM gateway: one key, provider adapters, retries, token and cost accounting | AI Engineer, AI Platform Engineer |
-| [17 — The Library (RAG)](chapter-17-rag) | Enterprise knowledge (RAG) platform: search, citations, refusal, an evaluation gate | AI Engineer, ML Engineer |
-| [18 — The Open-for-Business Sign (capstone)](chapter-18-prodllm) | Production GenAI front door: keys, budgets, guardrails, shared cache, canary releases, SLOs, a readiness review | LLMOps Engineer, AI Platform Engineer |
+- **You can stop after Stage 2** and still have the whole idea.
+- **Stages 3 and 4 end with `make down`,** so nothing keeps charging you. Using someone else's account? Ask first.
+- **`make` is the shortcut, not the lesson.** Every stage shows the real commands first, in **Do it by hand first**.
+- **On Windows,** `make` needs [one small setup](START-HERE.md#windows-get-make).
 
 Before your first cloud stage (Chapter 10 Stage 3 onward), build the shared cloud platform once:
 **[chapter-10-kubernetes/PLATFORM.md](chapter-10-kubernetes/PLATFORM.md)** (Terraform for the
@@ -118,42 +83,36 @@ its front door: open its landing page in your browser (or `curl` it) to reach Gr
 Prometheus and every chapter's app. It costs money while it runs, and every chapter shows how to
 tear it down.
 
-## Prerequisites: set up your computer
+## The jobs behind the chapters
 
-No IT experience needed. Before you start, watch the setup video for your computer.
-It installs Git, Python and VS Code, one click at a time.
-
-| Your computer | Video | Length |
+| Chapter | The platform you build | Who builds it at work |
 |---|---|---|
-| Mac | [How to Install Git, Python and Visual Studio Code on Mac](https://www.youtube.com/watch?v=8ZIiXg4XOY0) | about 16 min |
-| Windows | [How to Install Git, Python and Visual Studio Code on Windows](https://www.youtube.com/watch?v=f091sbQSv7I) | about 28 min |
+| [10: The Apartment Building (Kubernetes)](chapter-10-kubernetes/README.md) | Container platform on Kubernetes (EKS, AKS, GKE) | Platform Engineer, DevOps Engineer |
+| [11: The Health Monitor (Observability)](chapter-11-monitoring/README.md) | Observability platform: metrics, traces, SLOs, burn-rate alerts | Site Reliability Engineer (SRE) |
+| [12: The Night Guard (AIOps)](chapter-12-aiops/README.md) | Self-healing (AIOps) platform with guardrails | SRE, AIOps Engineer |
+| [13: The Weather Station (Drift and Retraining)](chapter-13-retraining/README.md) | MLOps continuous-training platform: drift checks, promotion gates, model registry | MLOps Engineer |
+| [14: The Test Kitchen (Progressive Delivery)](chapter-14-deployment/README.md) | Progressive delivery platform: canary, analysis, automatic rollback (Argo Rollouts) | Release Engineer, DevOps Engineer |
+| [15: The Control Room (Dashboards)](chapter-15-dashboards/README.md) | Dashboards-as-code and cost visibility platform (Grafana, OpenCost) | SRE, Observability Engineer, FinOps |
+| [16: The Translator's Desk (LLM Gateway)](chapter-16-llm/README.md) | LLM gateway: one key, provider adapters, retries, token and cost accounting | AI Engineer, AI Platform Engineer |
+| [17: The Library (RAG)](chapter-17-rag/README.md) | Enterprise knowledge (RAG) platform: search, citations, refusal, an evaluation gate | AI Engineer, ML Engineer |
+| [18: The Open-for-Business Sign (Capstone)](chapter-18-prodllm/README.md) | Production GenAI front door: keys, budgets, guardrails, shared cache, canary releases, SLOs, a readiness review | LLMOps Engineer, AI Platform Engineer |
 
-> **One change from the videos:** install **Python 3.13**, not the newest Python from the yellow
-> button. Some packages don't support the newest one yet.
-> [Chapter 01, Step 1](chapter-01-setup/README.md#step-1--install-python) shows how.
+## Check your work
 
-More setup videos: [youtube.com/@BuildWithEmmanuelN](https://www.youtube.com/@BuildWithEmmanuelN).
+| Where | Command | What it tells you |
+|---|---|---|
+| Chapters 01 to 06 | The **Checkpoint** near the end of the chapter | The exact words you should see |
+| Chapters 07 to 18 | `make tools` | Do you have the tools for this chapter? |
+| Chapters 07 to 18 | `make check` | Is your work ready for the cloud? Look for `GREEN` |
 
-## What you need before Chapter 01
+## Where this course fits
 
-Almost nothing. Just:
-- A computer (Windows, Mac, or Linux).
-- About 30 minutes for the first setup.
-- Curiosity. That's it.
-
-Chapter 01 installs everything else, slowly, one piece at a time.
-
-## One golden rule for beginners
-
-> **Read the whole step, then do it. If something looks scary, it's just a new word — every
-> new word is explained in the [GLOSSARY](GLOSSARY.md).**
-
-Open the [GLOSSARY](GLOSSARY.md) in a second tab. Whenever you meet a bold word you don't
-know, look it up there.
-
-Start now: [Chapter 01 — Set up your computer and say hello](chapter-01-setup)
+This is **course 11 of 12**. The [Python](https://github.com/Here2ServeU/python-for-ai-ml-systems) course leads to Chapters 01 to 05.
+Next: the [ARK Agent Platform](https://github.com/Here2ServeU/agent-platform-course).
 
 ---
+
+📚 Get every course at **[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.
 
 ## License and attribution
 

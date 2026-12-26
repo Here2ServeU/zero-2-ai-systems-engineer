@@ -1,42 +1,16 @@
-# Chapter 14 — The Test Kitchen: new versions reach a few customers first
+# Chapter 14: The Test Kitchen (Progressive Delivery)
 
-> Matches **Chapter 14** in the book. Block **8 of 12** on the [course map](../COURSE_MAP.md).
-> Milestone tag: `v0.14.0`. Ships the fraud API from [Chapter 11](../chapter-11-monitoring), judged
-> by its SLO, on the [Chapter 10](../chapter-10-kubernetes) platform.
+4 stages · the first two are free, on your laptop
 
-| Stage | Label |
-|---|---|
-| 1. Build it locally | **Runs free on your laptop** |
-| 2. Make it cloud-ready | **Runs free on your laptop** |
-| 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
-| 4. Harden it | **Needs an account that may cost money** |
+> **Core idea:** Serve a few guests first.
 
----
+**Before you start:** open your terminal in the course folder, `zero-2-ai-systems-engineer`, and make sure Docker is running.
+**Remember this?** What must a new model do before it serves customers? *(Pass every gate, and beat the champion.)*
+On Windows? `make` needs one small setup, once. See [START-HERE](../START-HERE.md#windows-get-make).
 
-## The finished thing
+Matches **Chapter 14** in the book. Block **8 of 12** on the [course map](../COURSE_MAP.md). Milestone tag: `v0.14.0`. Ships the fraud API from [Chapter 11](../chapter-11-monitoring), judged by its SLO, on the [Chapter 10](../chapter-10-kubernetes) platform.
 
-A new version of the fraud API goes out. It answers 1 in 5 customers with an error. Only the
-10% of customers it was tried on ever see it; the kitchen notices at the first check and sends
-everyone back to the old version. Nobody was paged.
-
-```text
-$ make bad
-[ 10% canary] serving the new version to 10% of customers
-  10% check 1: FAIL  errors 22.4% > 1.0%
-[  0% canary] ROLLED BACK: everyone is on the stable version again
-{"decision": "rolled_back", "failed_at": 10}
-```
-
-*(Shape of the output. Your request counts and percentages will differ from run to run.)*
-
-```text
-THE FRAUD-CHECK BANK                     blocks built: 8 of 12
-  [07] [08] [09] [10] [11] [12] [13] .... built
-  [14 Test kitchen]  <-- you are here (lit)
-  [15 Control room] ..................... next
-```
-
-## The big idea (in plain words)
+## The story
 
 You wouldn't serve a brand-new recipe to all 100 guests at once. You'd give it to a few tables,
 watch their faces, and only then serve everyone. If they frown, only a few people had the bad
@@ -64,40 +38,71 @@ customers without betting the whole bank on it.
                                 └── no data                      → PAUSE: a human decides
 ```
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** try new recipes on a few guests. It's block 8 of 12 in the [Fraud-Check Bank](../COURSE_MAP.md).
 
-- **Progressive delivery**: releasing in small, checked steps instead of all at once.
-- **Canary**: the new version, given to a small share of customers first.
-- **Blue/green**: two full copies (old = blue, new = green); traffic switches between them at once.
-- **Analysis**: an automatic check of the canary's numbers at each step.
-- **Abort / rollback**: stop the release; customers go back to the stable version.
-- **Argo Rollouts**: a Kubernetes controller that runs canary and blue/green releases with analysis.
-- **Rollout**: Argo's replacement for a Deployment that knows how to release in steps.
-- **Feature flag**: an on/off switch in the code for one feature, flipped without a release.
+**Three steps today:**
+
+1. **Give** the new version to 10%
+2. **Check** the numbers
+3. **Go on,** or go back
+
+## Your path
+
+| Stage | Cost |
+|---|---|
+| 1. Build it locally | **Runs free on your laptop** |
+| 2. Make it cloud-ready | **Runs free on your laptop** |
+| 3. Ship it | **Needs an account that may cost money** (the Chapter 10 platform) |
+| 4. Harden it | **Needs an account that may cost money** |
+
+You can stop after Stage 2 and still have the whole idea. **Finish Stage 3 or 4? Run `make down`,** so nothing keeps charging you.
+
+## The finished thing
+
+A new version of the fraud API goes out. It answers 1 in 5 customers with an error. Only the
+10% of customers it was tried on ever see it; the kitchen notices at the first check and sends
+everyone back to the old version. Nobody was paged.
+
+```text
+$ make bad
+[ 10% canary] serving the new version to 10% of customers
+  10% check 1: FAIL  errors 22.4% > 1.0%
+[  0% canary] ROLLED BACK: everyone is on the stable version again
+{"decision": "rolled_back", "failed_at": 10}
+```
+
+*(Shape of the output. Your request counts and percentages will differ from run to run.)*
+
+```text
+THE FRAUD-CHECK BANK                     blocks built: 8 of 12
+  [07] [08] [09] [10] [11] [12] [13] .... built
+  [14 Test kitchen]  <-- you are here (lit)
+  [15 Control room] ..................... next
+```
 
 ---
 
-> **For Windows computer users:** this chapter uses `make`, which Windows does not include.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
+## New words
+
+| Word | Plain words |
+|---|---|
+| **Canary** | The new version, given to a small share of customers first. |
+| **Analysis** | An automatic check of the canary's numbers at each step. |
+| **Abort / rollback** | Stop the release; customers go back to the stable version. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **Progressive delivery**: releasing in small, checked steps instead of all at once.
+- **Blue/green**: two full copies (old = blue, new = green); traffic switches between them at once.
+- **Argo Rollouts**: a Kubernetes controller that runs canary and blue/green releases with analysis.
+- **Rollout**: Argo's replacement for a Deployment that knows how to release in steps.
+- **Feature flag**: an on/off switch in the code for one feature, flipped without a release.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
+
+---
 
 ## Stage 1 — Build it locally
 
@@ -158,6 +163,8 @@ cd app && PROMETHEUS_URL=http://localhost:9014 ROUTER_CONF=../stage-1-local/rout
 ```
 
 Next time, `make local`, `make good`, `make bad`, `make slow` and `make bluegreen` do all of this for you.
+
+**Guess first:** 1 in 5 answers from the new version will be an error. At which step will it stop?
 
 **You do:**
 1. `make bad` (v2 fails 20% of calls): at which step does it stop? How many customers saw it?
@@ -393,7 +400,21 @@ cd ../chapter-10-kubernetes && make platform-down
 
 ---
 
-## Try it yourself
+## Break it, then fix it
+
+Ship a bad version:
+
+```bash
+make bad
+make split
+```
+
+**You should see** `ROLLED BACK`, and `"failed_at": 10`. Only the first 10% of guests saw it. `make split` shows that everyone
+is back on the old version, and nobody had to wake up.
+
+## Lab
+
+**Your job:** make it yours.
 
 1. **A feature flag.** Add `NEW_RULES_ENABLED` to Chapter 11's app: when off, `/predict` ignores a
    new rule. Ship it off, then turn it on for the canary only (`--set env.NEW_RULES_ENABLED=true`).
@@ -402,6 +423,44 @@ cd ../chapter-10-kubernetes && make platform-down
    2× stable's. When is that better than a fixed 1%?
 3. **Blue/green in the cloud.** Rewrite `stage-4-harden/rollout.yaml` with `strategy.blueGreen`
    (`activeService`, `previewService`, `prePromotionAnalysis`). What extra Service do you need?
+
+## Checkpoint
+
+Stages 1 and 2 are your checkpoint. Stages 3 and 4 are the professional bonus.
+
+| Stage | Command | Green result |
+|---|---|---|
+| 1 | `make bad` | `ROLLED BACK` with `"failed_at": 10` |
+| 2 | `make check` | `Stage 2 checks: GREEN` |
+| 3 | `make release` | Rollout `Paused` at 25%, `make promote` moves it on |
+| 4 | `make release VERSION=v3 BROKEN=bad` | Rollout `Degraded`, AnalysisRun `Failed` on `error-ratio` |
+
+## Stuck?
+
+Each stage has its own **Stuck?** box. These are the ones people meet most:
+
+| You see | Do this |
+|---|---|
+| `INCONCLUSIVE only 0 requests` (laptop) | Prometheus needs ~30 s of numbers after `make local`; the `customers` container must be running. |
+| `kubectl argo rollouts: unknown command` | Install the kubectl plugin (link in README Stage 3). |
+| Stage 4 release pauses instead of finishing | No traffic: `make traffic`, then `make promote` once you've seen healthy numbers. |
+
+In the cloud, use the [runbook](docs/runbook.md).
+
+## Self-check
+
+1. Too few people tried the new version. Should the robot promote it?
+2. What's the good part of starting with 10%?
+
+<details><summary>Answers</summary>
+
+1. No. It pauses. No news isn't good news.
+2. If it's bad, 90% of customers never see it.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "I give a new recipe to a few tables first because..."
 
 ## What you just learned
 
@@ -412,7 +471,13 @@ cd ../chapter-10-kubernetes && make platform-down
 
 **Docs:** [build-along sheet](docs/build-along.md) · [ADRs](docs/adr/) · [runbook](docs/runbook.md) · [cost](docs/cost.md)
 
-## Where to next
+## Your win
 
-[Chapter 15 — Watch the whole bank on one screen (Dashboards)](../chapter-15-dashboards): the
-control room that shows every block you've built, including releases in progress.
+**A bad release reaches a few people, then goes away by itself.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 15: The Control Room (Dashboards)](../chapter-15-dashboards/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

@@ -1,12 +1,14 @@
-# Chapter 06 — Pack your program into a box (Docker)
+# Chapter 06: Pack Your Program into a Box (Docker)
 
-> Matches **Chapter 06** in the book. The runnable scripts for this chapter are in this folder.
+8 small steps · Runs free on your laptop · Easier with a helper the first time · Matches Chapter 06 in the book
 
-**Labels:** Runs free on your laptop · Easier with a helper the first time
+> **Core idea:** Pack the code and its helpers together. It runs the same anywhere.
 
----
+**Before you start:** open your terminal, and go to the course folder, `zero-2-ai-systems-engineer`.
+**Remember this?** What should an API do with a bad request? *(Refuse it, and say what's wrong.)*
+Type every command exactly as written.
 
-## The big idea (in plain words)
+## The story
 
 In Chapter 05 you built a front desk (an API) and ran it on *your* laptop. But here's a worry
 every builder has: "It works on my computer... will it work on someone else's?" Maybe their
@@ -20,12 +22,30 @@ for making one is a **Dockerfile**.
 > **Good news:** the program *inside* the box is the **same** fraud front desk you already
 > built in Chapter 05. We're not writing new app code — we're just learning to pack it up.
 
-## New words (look up anything unfamiliar in the [GLOSSARY](../GLOSSARY.md))
+**Your station:** pack it. It's station 6 of 6 on the way to the bank.
 
-- **Docker** — the tool that packs your program into a lunchbox so it runs the same everywhere.
-- **Image** — the recipe/snapshot Docker builds (the *packed* lunchbox, before it's opened).
-- **Container** — a *running* copy of an image (the lunchbox, opened and in use).
-- **Dockerfile** — the recipe that tells Docker how to build the image.
+```text
+set up -> first try -> judge fairly -> keep notes -> front desk -> [PACK IT]
+```
+
+**Three steps today:**
+
+1. **Build** the box: `docker build`
+2. **Run** it: `docker run`
+3. **Knock** on its door, then clean up
+
+## Your path
+
+| Step | What you do |
+|:-:|---|
+| 1 | Install Docker Desktop (this is the fiddly part) |
+| 2 | Go to the chapter's code folder |
+| 3 | Build the lunchbox (the image) |
+| 4 | Run the lunchbox (start a container) |
+| 5 | Check it's running |
+| 6 | Knock on its door |
+| 7 | Stop and clean up |
+| 8 | The one-button way (Docker Compose) |
 
 ## What you will build
 
@@ -35,28 +55,23 @@ result: `curl http://localhost:5000/health` answers `healthy` from inside the bo
 
 ---
 
-> **For Windows computer users:** this chapter doesn't need `make` yet, but Chapters 07–18 do, and Windows
-> does not include it. Install it now so you're ready.
-> The Makefiles run `bash`, so install `make` in one of these ways (option 1 is recommended):
->
-> 1. **WSL (Ubuntu)**: open PowerShell **as Administrator** and run:
->    ```powershell
->    wsl --install          # restart your computer when it finishes, then open "Ubuntu"
->    ```
->    then, inside the Ubuntu window:
->    ```bash
->    sudo apt update && sudo apt install -y make
->    ```
-> 2. **Git Bash**: install [Git for Windows](https://git-scm.com/download/win) (it includes Git Bash), then in PowerShell run
->    **one** of these:
->    ```powershell
->    winget install ezwinports.make     # Windows Package Manager (built in to Windows 10/11)
->    choco install make                 # if you use Chocolatey (run as Administrator)
->    scoop install make                 # if you use Scoop
->    ```
->    Close and reopen **Git Bash**, and run every `make` command from Git Bash (not PowerShell or Command Prompt).
->
-> Check it worked: `make --version` should print a version number.
+## New words
+
+| Word | Plain words |
+|---|---|
+| **Image** | The recipe/snapshot Docker builds (the *packed* lunchbox, before it's opened). |
+| **Container** | A *running* copy of an image (the lunchbox, opened and in use). |
+| **Dockerfile** | The recipe that tells Docker how to build the image. |
+
+<details>
+<summary>More words, for later in this chapter</summary>
+
+- **Docker** — the tool that packs your program into a lunchbox so it runs the same everywhere.
+</details>
+
+Every word in the course is in the [GLOSSARY](../GLOSSARY.md).
+
+---
 
 ## Let's do it, one small step at a time
 
@@ -142,6 +157,8 @@ docker ps
 
 ### Step 6 — Knock on its door
 
+**Guess first:** the program is in a box now. Will the answer look different from Chapter 05?
+
 ```bash
 curl http://localhost:5000/health
 ```
@@ -187,7 +204,30 @@ http://localhost:5000/health` works exactly the same. `compose down` tidies it a
 
 ---
 
-## Try it yourself (mini challenges)
+## Break it, then fix it
+
+Start the box without opening its window. Leave out `-p 5000:5000`:
+
+```bash
+docker rm -f fraud-api
+docker run -d --name fraud-api zero2ai-fraud-api:v1.0
+curl http://localhost:5000/health
+```
+
+**You should see** `Failed to connect`, or `Connection refused`. But `docker ps` says the box is running!
+
+The program is fine. Nobody can reach it, because no window is open. Fix it:
+
+```bash
+docker rm -f fraud-api
+docker run -d -p 5000:5000 --name fraud-api zero2ai-fraud-api:v1.0
+```
+
+Wait a few seconds, and knock again. **Running doesn't mean reachable.** Then clean up: `docker rm -f fraud-api`
+
+## Lab
+
+**Your job:** use the box a few ways.
 
 - **Change the version tag.** Build again with `docker build -t zero2ai-fraud-api:v1.1 .`,
   then run `docker ps` (after starting it) and notice the new `v1.1` label.
@@ -195,24 +235,39 @@ http://localhost:5000/health` works exactly the same. `compose down` tidies it a
   like Chapter 05's Step 6. The boxed front desk answers FRAUD or LEGIT just the same.
 - **List your lunchboxes.** Run `docker images` to see every image you've built, with names
   and tags.
-- **Watch it self-heal.** Start it with `docker compose up -d`, then `docker stop fraud-api`.
-  Wait a moment and run `docker ps` — Compose is set to restart it automatically.
+- **Read the health check.** Start it with `docker compose up -d`. Wait a minute, and run `docker ps`. The `STATUS` column says
+  `healthy`: Docker knocks on `/health` every 30 seconds for you.
 
-## If something breaks
+## Checkpoint
 
-- **`docker: command not found` or "Cannot connect to the Docker daemon"** → Docker isn't
-  installed, or **Docker Desktop isn't open and running**. Open Docker Desktop and wait for the
-  whale icon to say it's running, then try again (Step 1).
-- **"port is already allocated" / "address already in use"** → Window 5000 is busy. Stop any
-  old container (`docker stop fraud-api`) or the Chapter 05 server (Ctrl+C in its terminal),
-  then run Step 4 again.
-- **`permission denied` while building or running** (common on Linux) → Make sure Docker
-  Desktop is running. On Linux you may need to run the command with `sudo`, or ask a helper to
-  add your user to the `docker` group.
-- **"name fraud-api is already in use"** → A container with that name already exists. Remove it
-  with `docker rm -f fraud-api`, then run Step 4 again.
-- **The build is very slow the first time** → That's normal. It's downloading Python and the
-  helpers once. Later builds reuse them and are quick.
+Run `docker compose up -d`, wait a few seconds, then `curl http://localhost:5000/health`.
+
+**You should see** `"status":"healthy"`. Then `docker compose down`.
+
+## Stuck?
+
+| You see | What it means, and what to do |
+|---|---|
+| `docker: command not found` or "Cannot connect to the Docker daemon" | Docker isn't installed, or **Docker Desktop isn't open and running**. Open Docker Desktop and wait for the whale icon to say it's running, then try again (Step 1). |
+| "port is already allocated" / "address already in use" | Window 5000 is busy. Stop any old container (`docker stop fraud-api`) or the Chapter 05 server (Ctrl+C in its terminal), then run Step 4 again. |
+| `permission denied` while building or running (common on Linux) | Make sure Docker Desktop is running. On Linux you may need to run the command with `sudo`, or ask a helper to add your user to the `docker` group. |
+| "name fraud-api is already in use" | A container with that name already exists. Remove it with `docker rm -f fraud-api`, then run Step 4 again. |
+| The build is very slow the first time | That's normal. It's downloading Python and the helpers once. Later builds reuse them and are quick. |
+
+## Self-check
+
+1. What's the difference between an image and a container?
+2. What does `-p 5000:5000` do?
+
+<details><summary>Answers</summary>
+
+1. The image is the packed box. The container is a running copy.
+2. It joins window 5000 on your computer to window 5000 in the box.
+</details>
+
+## Teach it back
+
+Say it to someone in one sentence, in your own words. Start with: "I pack it in a box so that..."
 
 ## What you just learned
 
@@ -227,7 +282,13 @@ http://localhost:5000/health` works exactly the same. `compose down` tidies it a
 - The program inside the box is the **same** fraud API you built in Chapter 05 — only now it's
   portable.
 
-## Where to next
+## Your win
 
-[Chapter 07 — Rent a computer with a wish-list (Terraform)](../chapter-07-terraform). You'll
-learn how to ask the cloud for a real computer to run your lunchbox on.
+**Your model runs the same on any computer with Docker.** Tick it off in [PROGRESS.md](../PROGRESS.md).
+
+Go to **[Chapter 07: The Blueprint Office (Terraform)](../chapter-07-terraform/README.md)**.
+
+---
+
+📚 Part of **Zero to AI/ML Systems Engineering**, a T2S course. Get every course at
+**[transformed2succeed.com/membership](https://www.transformed2succeed.com/membership)**.

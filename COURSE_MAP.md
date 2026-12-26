@@ -1,4 +1,23 @@
-# The Course Map: the Fraud-Check Bank
+# Course map: the Fraud-Check Bank
+
+**Course 11 of 12** · 18 chapters · go at your own pace
+
+## Part 1 and 2: train the teller (Chapters 01 to 06)
+
+```text
+set up -> first try -> judge fairly -> keep notes -> front desk -> pack it
+```
+
+| Ch | Title | Core idea | Your win |
+|---|---|---|---|
+| 01 | [Set Up Your Computer and Say Hello](chapter-01-setup/README.md) | A program is a list of small steps. The computer does exactly what you type. | You wrote a program, and it knows your name. |
+| 02 | [Your First Tiny AI Experiment](chapter-02-data/README.md) | Show it examples. Hide some for the quiz. | You trained a model, and gave it a fair quiz. |
+| 03 | [Teach the Computer to Spot Trouble](chapter-03-models/README.md) | Count what it missed, not only what it got right. | You can read a model's report card. |
+| 04 | [Keep a Tidy Notebook of Your Experiments](chapter-04-mlflow/README.md) | If you didn't write it down, you can't pick the best one. | You never lose a good model again. |
+| 05 | [Let Other Programs Talk to Your Model](chapter-05-api/README.md) | One question in, one answer out. | Any program can ask your model a question. |
+| 06 | [Pack Your Program into a Box (Docker)](chapter-06-docker/README.md) | Pack the code and its helpers together. It runs the same anywhere. | Your model runs the same on any computer with Docker. |
+
+## The bank (Chapters 07 to 18)
 
 From Chapter 07 on, everything you build is one part of a single town: **the Fraud-Check Bank**.
 Inside the bank sits the teller you built in Chapters 01–06: the **fraud API**, which looks at a
@@ -62,7 +81,7 @@ Your progress is tracked in [PROGRESS.md](PROGRESS.md).
 |---|---|---|---|
 | **1. Build it locally** | Does it work for me? | Your laptop | Free |
 | **2. Make it cloud-ready** | Could it run anywhere, safely? | Your laptop (no cloud account) | Free |
-| **3. Ship it** | Does it run in a real cloud? | **AWS** (primary). Azure or Google Cloud as alternatives | Costs money while it runs |
+| **3. Ship it** | Does it run in a real cloud? | **AWS** (main). Azure or Google Cloud as alternatives | Costs money while it runs |
 | **4. Harden it** | Would a company trust it? | Same cloud | Costs money while it runs |
 
 Stages 1 and 2 are always free. You can stop after Stage 2 and still understand the whole idea.
